@@ -2,12 +2,16 @@ package com.notified.contentservice.service;
 
 import com.notified.contentservice.dto.MovieRequest;
 import com.notified.contentservice.dto.MovieResponse;
+import com.notified.contentservice.model.Genre;
 import com.notified.contentservice.model.Movie;
 import com.notified.contentservice.model.VideoStatus;
 import com.notified.contentservice.repository.MovieRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -42,12 +46,94 @@ public class ContentService {
 
         response.setId(movie.getId());
         response.setTitle(movie.getTitle());
-        response.
+        response.setDescription(movie.getDescription());
+        response.setGenre(movie.getGenre());
+        response.setDirector(movie.getDirector());
+        response.setCast(movie.getCast());
+        response.setReleaseYear(movie.getReleaseYear());
+        response.setRating(movie.getRating());
+        response.setThumbnailUrl(movie.getThumbnailUrl());
+        response.setDurationMinutes(movie.getDurationMinutes());
+        response.setVideoKey(movie.getVideoKey());
+        response.setVideoStatus(movie.getVideoStatus());
+        response.setHlsUrl(movie.getHlsUrl());
+        response.setCreatedAt(movie.getCreatedAt());
+
+        return response;
+    }
+
+    //get all the movies
+    public List<MovieResponse> getAllMovies() {
+        return movieRepository.findAll().stream().map(this::mapToResponse).collect(Collectors.toList());
     }
 
 
+    //get movie by ID
+
+    public MovieResponse getMoviesById(String movieId) {
+        Movie movie = movieRepository.findById(movieId)
+                .orElseThrow(() -> new RuntimeException("Movie not found: "+ movieId));
+
+        return mapToResponse(movie);
+    }
+
+    // get movie by genre
+
+    public List<MovieResponse> getMoviesByGenre(Genre genre) {
+        return movieRepository.findByGenre(genre)
+                .stream().map(this::mapToResponse).collect(Collectors.toList());
+    }
+
+    //search movies
+
+    public List<MovieResponse> searchMovies(String title) {
+        return movieRepository.findByTitleContainingIgnoreCase(title)
+                .stream().map(this::mapToResponse).collect(Collectors.toList());
+    }
+
+    public void updateVideoKey(String movieId, String videoKey) {
+        log.info("Updating video key for movie: {}", movieId);
+        Movie movie = movieRepository.findById(movieId).
+                orElseThrow(() -> new RuntimeException("Movie not found: " + movieId));
+
+        movie.setVideoKey(videoKey);
+        movie.setVideoStatus(VideoStatus.UPLOADED);
+        movieRepository.save(movie);
+    }
+
+    public void updateHlsUrl(String movieId, String hlsUrl) {
+        log.info("Updating HLS URL for movieL: {}", movieId);
+        Movie movie = movieRepository.findById(movieId)
+                .orElseThrow(() -> new RuntimeException("Movie not found: "+ movieId));
+
+        movie.setHlsUrl(hlsUrl);
+        movie.setVideoStatus(VideoStatus.READY);
+        movieRepository.save(movie);
+
+        log.info("Movie {} is now ready for streaming ", movieId);
+    }
+
 
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
