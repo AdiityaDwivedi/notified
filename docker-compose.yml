@@ -7,18 +7,18 @@ services:
   # ─────────────────────────────────────────
   redis:
     image: redis:latest
-    container_name: redis-netflix
+    container_name: redis-notified
     ports:
       - "6379:6379"
     networks:
-      - netflix-network
+      - notified-network
 
   # ─────────────────────────────────────────
   # MYSQL — Movie Catalog Storage
   # ─────────────────────────────────────────
   mysql:
     image: mysql:8.0
-    container_name: mysql-netflix
+    container_name: mysql-notified
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: content_db
@@ -27,7 +27,7 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
     networks:
-      - netflix-network
+      - notified-network
 
   # ─────────────────────────────────────────
   # ZOOKEEPER — Required by Kafka
@@ -39,7 +39,7 @@ services:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
     networks:
-      - netflix-network
+      - notified-network
 
   # ─────────────────────────────────────────
   # KAFKA — Event Streaming
@@ -60,11 +60,11 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     networks:
-      - netflix-network
+      - notified-network
 
 volumes:
   mysql-data:
 
 networks:
-  netflix-network:
+  notified-network:
     driver: bridge
