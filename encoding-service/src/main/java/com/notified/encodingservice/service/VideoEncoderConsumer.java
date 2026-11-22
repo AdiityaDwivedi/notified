@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class VideoEventConsumer {
+public class VideoEncoderConsumer {
 
     private final EncodingService encodingService;
 

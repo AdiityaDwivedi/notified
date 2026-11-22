@@ -2,6 +2,7 @@ package com.notified.contentservice.controller;
 
 import com.notified.contentservice.dto.MovieRequest;
 import com.notified.contentservice.dto.MovieResponse;
+import com.notified.contentservice.model.Genre;
 import com.notified.contentservice.service.ContentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +26,7 @@ public class ContentController {
     @PostMapping
     public ResponseEntity<MovieResponse> addMovie(@Valid @RequestBody MovieRequest movieRequest) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(contentService.addMovie(movieRequest);
+                .body(contentService.addMovie(movieRequest));
     }
 
     //get all the movies as a list
@@ -37,7 +38,7 @@ public class ContentController {
 
     //get movies by genre
     @GetMapping("/genre/{genre}")
-    public ResponseEntity<List<MovieResponse>> getMoviesByGenre(@PathVariable String genre) {
+    public ResponseEntity<List<MovieResponse>> getMoviesByGenre(@PathVariable Genre genre) {
         return ResponseEntity.ok(contentService.getMoviesByGenre(genre));
     }
 

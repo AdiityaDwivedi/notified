@@ -25,7 +25,7 @@ public class VideoEncodedEventConsumer {
             topics = "video.encoded",
             groupId = "streaming-service-group"
     )
-    fpublic void consumeVideoEncodedEvent(VideoEncodedEvent event) {
+    public void consumeVideoEncodedEvent(VideoEncodedEvent event) {
         log.info("Consumed VideoEncodedEvent for movie: {} success: {}",
                 event.getMovieId(), event.isSuccess());
 

@@ -16,11 +16,11 @@ server:
 
 # AWS Configuration
 aws:
-  access-key: ${AWS_ACCESS_KEY:YOUR_AWS_ACCESS_KEY}
-  secret-key: ${AWS_SECRET_KEY:YOUR_AWS_SECRET_KEY}
-  region: ${AWS_REGION:YOUR_REGION}
+  access-key: ${AWS_ACCESS_KEY:AKIAYENZVPJXCFAMQ5XU}
+  secret-key: ${AWS_SECRET_KEY:BTVFj3kMKexVYY4/RBR/vip5s9z7sAVQi45FbWQc}
+  region: ${AWS_REGION:ap-southeast-2}
   s3:
-    bucket-name: ${AWS_BUCKET_NAME:notified-streaming-videos-082499810116-eu-north-1-an}
+    bucket-name: ${AWS_BUCKET_NAME:notified-streaming-videos-559272000110-ap-southeast-2-an}
 
 management:
   endpoints:

@@ -1,13 +1,22 @@
 package com.notified.encodingservice.service;
 
 import com.notified.encodingservice.event.VideoEncodedEvent;
+import com.notified.encodingservice.event.VideoUploadedEvent;
 import lombok.RequiredArgsConstructor;
-import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
 
@@ -212,7 +221,11 @@ public class EncodingService {
     }
 
     private void uploadDirectoryToS3(File dir, String baseDir, String s3Prefix) throws IOException {
-        for (File file : dir.listFiles()) {
+        File[] files = dir.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
             if (file.isDirectory()) {
                 uploadDirectoryToS3(file, baseDir, s3Prefix);
             } else {
