@@ -3,7 +3,7 @@
   <component name="CompilerConfiguration">
     <annotationProcessing>
       <profile default="true" name="Default" enabled="true" />
-      <profile name="Annotation profile for video-service" enabled="true">
+      <profile name="Annotation profile for content-service" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
@@ -12,8 +12,8 @@
         </processorPath>
         <module name="streaming-service" />
         <module name="encoding-service" />
-        <module name="video-service" />
         <module name="content-service" />
+        <module name="video-service" />
       </profile>
     </annotationProcessing>
   </component>

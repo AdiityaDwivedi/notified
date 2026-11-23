@@ -114,6 +114,12 @@ public class ContentService {
     }
 
 
+    public void updateVideoStatus(String movieId, VideoStatus status){
+        Movie movie = movieRepository.findById(movieId)
+                .orElseThrow(() -> new RuntimeException("Movie not Found: "+ movieId));
+        movie.setVideoStatus(status);
+        movieRepository.save(movie);
+    }
 }
 
 
