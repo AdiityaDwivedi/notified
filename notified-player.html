@@ -1,0 +1,2500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Notified — Next-Gen Video Streaming</title>
+
+    <!-- React 18 & ReactDOM -->
+    <script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel Standalone for in-browser JSX transformation -->
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+    <!-- HLS.js for Adaptive Bitrate Video Streaming -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.8/dist/hls.min.js"></script>
+
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            color-scheme: only dark;
+            --target-size: 40px;
+            
+            /* Theme: Deep Black & Electric Blue */
+            --bg-base: #04060a;
+            --bg-surface: #0a0e17;
+            --bg-card: #0f1422;
+            --bg-card-hover: #151c30;
+            --bg-elevated: #1a2238;
+            --bg-glass: rgba(10, 14, 23, 0.82);
+
+            --blue-primary: #2563eb;
+            --blue-hover: #1d4ed8;
+            --blue-light: #3b82f6;
+            --blue-accent: #60a5fa;
+            --cyan: #00d2ff;
+            --cyan-glow: rgba(0, 210, 255, 0.35);
+            --blue-glow: rgba(37, 99, 235, 0.35);
+
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+
+            --border-subtle: rgba(59, 130, 246, 0.12);
+            --border-card: rgba(255, 255, 255, 0.08);
+            --border-hover: rgba(59, 130, 246, 0.4);
+
+            --success: #10b981;
+            --success-glow: rgba(16, 185, 129, 0.25);
+            --warning: #f59e0b;
+            --danger: #ef4444;
+
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 18px;
+            --radius-xl: 26px;
+
+            --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.6);
+            --shadow-blue: 0 0 25px rgba(37, 99, 235, 0.25);
+            --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        @media (pointer: coarse) {
+            :root { --target-size: 44px; }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            line-height: 1.5;
+            overflow-wrap: break-word;
+        }
+
+        h1, h2, h3, h4 {
+            text-wrap: balance;
+            letter-spacing: -0.3px;
+        }
+        p, li {
+            text-wrap: pretty;
+        }
+
+        /* Accessibility: Touch target sizes */
+        :where(button, select, textarea, input:not([type="checkbox"], [type="radio"]), [role="button"], nav button) {
+            min-block-size: var(--target-size);
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-base);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--bg-elevated);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--blue-primary);
+        }
+
+        /* Header Navigation */
+        .navbar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            background: var(--bg-glass);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 0.75rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .brand-container {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            cursor: pointer;
+            text-decoration: none;
+            user-select: none;
+        }
+
+        .brand-logo-svg {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #101626, #060911);
+            border: 1px solid var(--border-hover);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 16px var(--blue-glow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .brand-container:hover .brand-logo-svg {
+            transform: scale(1.05);
+            box-shadow: 0 0 24px var(--cyan-glow);
+        }
+
+        .brand-titles {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .brand-name {
+            font-size: 1.35rem;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .brand-sub {
+            font-size: 0.65rem;
+            font-weight: 700;
+            color: var(--cyan);
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+        }
+
+        .nav-center {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .nav-link-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-secondary);
+            font-family: var(--font-sans);
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 0.5rem 1.15rem;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .nav-link-btn:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .nav-link-btn.active {
+            color: #ffffff;
+            background: linear-gradient(135deg, var(--blue-primary), #1d4ed8);
+            border-color: rgba(59, 130, 246, 0.5);
+            box-shadow: 0 2px 14px var(--blue-glow);
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+        }
+
+        /* Architecture Status Button */
+        .btn-system-status {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.25);
+            color: #34d399;
+            font-family: var(--font-sans);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 6px 14px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-system-status:hover {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: var(--success);
+            transform: translateY(-1px);
+        }
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 10px var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--blue-light), var(--cyan));
+            color: #04060a;
+            font-weight: 800;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.2s;
+        }
+        .user-avatar:hover {
+            transform: scale(1.08);
+            box-shadow: 0 0 12px var(--cyan-glow);
+        }
+
+        /* Container Layout */
+        .container {
+            max-width: 1440px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1.75rem 2rem;
+            flex: 1;
+        }
+
+        /* Back to Browse Button */
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-card);
+            color: var(--text-secondary);
+            font-family: var(--font-sans);
+            font-size: 0.88rem;
+            font-weight: 600;
+            padding: 0.55rem 1.25rem;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            margin-bottom: 1.5rem;
+            transition: all 0.2s;
+        }
+        .btn-back:hover {
+            color: var(--text-primary);
+            border-color: var(--blue-light);
+            background: var(--bg-card);
+            transform: translateX(-3px);
+        }
+
+        /* Cinematic Hero Banner */
+        .hero-banner {
+            position: relative;
+            min-height: 440px;
+            border-radius: var(--radius-xl);
+            overflow: hidden;
+            margin-bottom: 2.5rem;
+            display: flex;
+            align-items: flex-end;
+            padding: 3rem;
+            background-size: cover;
+            background-position: center;
+            box-shadow: var(--shadow-card);
+            border: 1px solid var(--border-subtle);
+        }
+        .hero-banner-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(4,6,10,0.1) 0%, rgba(4,6,10,0.95) 100%),
+                        linear-gradient(90deg, rgba(4,6,10,0.92) 0%, rgba(4,6,10,0.5) 50%, rgba(4,6,10,0.2) 100%);
+        }
+        .hero-banner-content {
+            position: relative;
+            z-index: 2;
+            max-width: 720px;
+        }
+        .hero-badges-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+        .hero-pill-category {
+            background: linear-gradient(135deg, var(--blue-primary), var(--cyan));
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            padding: 4px 12px;
+            border-radius: 6px;
+            text-transform: uppercase;
+        }
+        .spec-tag {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: var(--text-secondary);
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 4px;
+        }
+        .hero-title {
+            font-size: 2.8rem;
+            font-weight: 800;
+            margin-bottom: 0.65rem;
+            line-height: 1.1;
+            letter-spacing: -0.8px;
+        }
+        .hero-desc {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            line-height: 1.55;
+            margin-bottom: 1.5rem;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .hero-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-family: var(--font-sans);
+            font-size: 0.92rem;
+            font-weight: 700;
+            padding: 0.75rem 1.6rem;
+            border-radius: var(--radius-md);
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--blue-primary), #1d4ed8);
+            color: #ffffff;
+            box-shadow: 0 4px 18px var(--blue-glow);
+        }
+        .btn-primary:hover {
+            filter: brightness(1.15);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px var(--blue-glow);
+        }
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+            color: var(--text-primary);
+            backdrop-filter: blur(8px);
+        }
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.16);
+            border-color: var(--border-hover);
+            transform: translateY(-2px);
+        }
+        .btn-success {
+            background: linear-gradient(135deg, var(--success), #059669);
+            color: #ffffff;
+            font-weight: 800;
+            box-shadow: 0 4px 16px var(--success-glow);
+        }
+        .btn-success:hover {
+            filter: brightness(1.1);
+            transform: translateY(-2px);
+        }
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        /* Shelves & Categories */
+        .shelf-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.25rem;
+        }
+        .shelf-title {
+            font-size: 1.35rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .shelf-title::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 18px;
+            border-radius: 2px;
+            background: linear-gradient(180deg, var(--cyan), var(--blue-primary));
+        }
+
+        /* Filter & Search Bar */
+        .filter-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 1.75rem;
+        }
+        .search-field {
+            position: relative;
+            flex: 1;
+            min-width: 280px;
+            max-width: 440px;
+        }
+        .search-input {
+            width: 100%;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-card);
+            color: white;
+            font-family: var(--font-sans);
+            font-size: 0.9rem;
+            padding: 0.7rem 1rem 0.7rem 2.6rem;
+            border-radius: var(--radius-md);
+            outline: none;
+            transition: all 0.2s;
+        }
+        .search-input:focus {
+            border-color: var(--blue-light);
+            box-shadow: 0 0 0 2px var(--blue-glow);
+        }
+        .search-icon-svg {
+            position: absolute;
+            left: 0.9rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+        .genre-chips-scroll {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+        }
+        .chip {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-card);
+            color: var(--text-secondary);
+            font-family: var(--font-sans);
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 6px 14px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .chip:hover {
+            color: white;
+            border-color: var(--border-hover);
+        }
+        .chip.active {
+            background: var(--blue-primary);
+            color: white;
+            border-color: var(--blue-light);
+            box-shadow: 0 2px 10px var(--blue-glow);
+        }
+
+        /* Movie Cards Grid */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .movie-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            cursor: pointer;
+        }
+        .movie-card:hover {
+            transform: translateY(-6px);
+            border-color: var(--blue-light);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7), 0 0 20px var(--blue-glow);
+            background: var(--bg-card-hover);
+        }
+
+        .card-media {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            background: var(--bg-elevated);
+            overflow: hidden;
+        }
+        .card-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.4s ease;
+        }
+        .movie-card:hover .card-img {
+            transform: scale(1.06);
+        }
+
+        .card-play-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(4, 6, 10, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .movie-card:hover .card-play-overlay {
+            opacity: 1;
+        }
+        .play-circle {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: var(--blue-primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            box-shadow: 0 0 20px var(--cyan);
+            transform: scale(0.9);
+            transition: transform 0.2s;
+        }
+        .movie-card:hover .play-circle {
+            transform: scale(1);
+        }
+
+        .status-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 4px 9px;
+            border-radius: 6px;
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            backdrop-filter: blur(8px);
+        }
+        .status-ready {
+            background: rgba(16, 185, 129, 0.9);
+            color: #022c19;
+            box-shadow: 0 2px 8px var(--success-glow);
+        }
+        .status-encoding {
+            background: rgba(245, 158, 11, 0.95);
+            color: #271400;
+            animation: pulse 1.5s infinite;
+        }
+        .status-uploaded {
+            background: rgba(59, 130, 246, 0.95);
+            color: #031433;
+        }
+        .status-pending {
+            background: rgba(100, 116, 139, 0.85);
+            color: white;
+        }
+
+        .card-content {
+            padding: 1rem 1.15rem;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 0.45rem;
+        }
+        .card-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .card-title {
+            font-size: 1rem;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .card-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+        .rating-num {
+            color: #facc15;
+            font-weight: 700;
+        }
+        .card-btn-action {
+            margin-top: auto;
+            padding-top: 0.6rem;
+        }
+        .btn-full-width {
+            width: 100%;
+            padding: 0.65rem;
+            font-size: 0.84rem;
+        }
+
+        /* Player View */
+        .player-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            background: #000000;
+            border-radius: var(--radius-xl);
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 30px rgba(37, 99, 235, 0.2);
+            border: 1px solid var(--border-hover);
+            aspect-ratio: 16 / 9;
+            max-height: 720px;
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        .unmute-notice {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 14, 23, 0.92);
+            border: 1px solid var(--cyan);
+            color: white;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 8px 18px;
+            border-radius: 20px;
+            cursor: pointer;
+            backdrop-filter: blur(12px);
+            z-index: 10;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            animation: bounce 2s infinite;
+        }
+
+        /* Stream Quality & Telemetry HUD */
+        .telemetry-panel {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .telemetry-row-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .quality-options {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .quality-header-label {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin-right: 4px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .btn-quality-chip {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-card);
+            color: var(--text-secondary);
+            font-family: var(--font-sans);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 5px 12px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-quality-chip:hover {
+            color: white;
+            border-color: var(--border-hover);
+        }
+        .btn-quality-chip.active {
+            background: var(--blue-primary);
+            color: white;
+            border-color: var(--cyan);
+            box-shadow: 0 0 10px var(--blue-glow);
+        }
+
+        .telemetry-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-card);
+        }
+        .stat-card {
+            background: var(--bg-card);
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-card);
+        }
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--cyan);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .stat-value {
+            font-family: var(--font-mono);
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Movie Details in Player */
+        .player-info-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 1.75rem;
+        }
+        .player-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .player-title {
+            font-size: 2rem;
+            font-weight: 800;
+        }
+        .player-synopsis {
+            color: var(--text-secondary);
+            font-size: 0.98rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+        }
+        .player-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1rem;
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-card);
+            padding-top: 1.25rem;
+        }
+        .meta-field strong {
+            color: var(--text-muted);
+            display: block;
+            margin-bottom: 3px;
+            text-transform: uppercase;
+            font-size: 0.72rem;
+            letter-spacing: 0.5px;
+        }
+
+        /* Studio & 1-Click Upload View */
+        .studio-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 2rem;
+        }
+        @media (max-width: 960px) {
+            .studio-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .studio-box {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-xl);
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+        .studio-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .studio-header h2 {
+            font-size: 1.4rem;
+            font-weight: 800;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .field-label {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .field-input, .field-select, .field-textarea {
+            width: 100%;
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
+            color: white;
+            font-family: var(--font-sans);
+            font-size: 0.9rem;
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius-md);
+            outline: none;
+            transition: all 0.2s;
+        }
+        .field-input:focus, .field-select:focus, .field-textarea:focus {
+            border-color: var(--blue-light);
+            box-shadow: 0 0 0 2px var(--blue-glow);
+        }
+        .row-2-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        .row-3-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        /* Drag & Drop */
+        .drop-target {
+            border: 2px dashed rgba(59, 130, 246, 0.35);
+            border-radius: var(--radius-lg);
+            padding: 2.2rem 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            background: var(--bg-card);
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .drop-target:hover, .drop-target.dragover {
+            border-color: var(--cyan);
+            background: rgba(0, 210, 255, 0.05);
+        }
+        .drop-icon {
+            font-size: 2.4rem;
+        }
+        .drop-title {
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+        .drop-hint {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .progress-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+        .progress-track {
+            height: 8px;
+            background: var(--bg-elevated);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--blue-primary), var(--cyan));
+            transition: width 0.3s ease;
+        }
+
+        /* Stepper */
+        .stepper-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin: 1.25rem 0;
+        }
+        .step-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            text-align: center;
+        }
+        .step-badge {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--bg-elevated);
+            border: 2px solid var(--border-card);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            transition: all 0.3s;
+        }
+        .step-title {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+        .step-col.active .step-badge {
+            border-color: var(--warning);
+            color: var(--warning);
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+            animation: pulse 1.5s infinite;
+        }
+        .step-col.active .step-title {
+            color: var(--warning);
+        }
+        .step-col.completed .step-badge {
+            background: var(--success);
+            border-color: var(--success);
+            color: #022c19;
+            box-shadow: 0 0 10px var(--success-glow);
+        }
+        .step-col.completed .step-title {
+            color: var(--success);
+        }
+
+        /* Native Dialog / Architecture Modal */
+        dialog {
+            border: 1px solid var(--border-hover);
+            border-radius: var(--radius-xl);
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            max-width: 680px;
+            width: 90vw;
+            margin: auto;
+            padding: 2rem;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9), 0 0 40px var(--blue-glow);
+        }
+        dialog:modal {
+            overscroll-behavior: contain;
+        }
+        dialog::backdrop {
+            background: rgba(4, 6, 10, 0.75);
+            backdrop-filter: blur(8px);
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
+        .dialog-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-card);
+        }
+        .btn-dialog-close {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-card);
+            color: var(--text-secondary);
+            font-size: 1rem;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .btn-dialog-close:hover {
+            color: white;
+            border-color: var(--danger);
+            background: rgba(239, 68, 68, 0.15);
+        }
+
+        /* Toast */
+        .toast {
+            padding: 0.85rem 1.2rem;
+            border-radius: var(--radius-md);
+            font-size: 0.88rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: fadeIn 0.3s ease;
+        }
+        .toast-success {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: #34d399;
+        }
+        .toast-error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #f87171;
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: auto;
+            border-top: 1px solid var(--border-subtle);
+            padding: 2rem 2rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            background: var(--bg-surface);
+        }
+
+        /* Keyframes */
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.85; }
+            50% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.85; }
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translate(-50%, 0); }
+            50% { transform: translate(-50%, -6px); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Responsive Breakpoints */
+        @media (max-width: 860px) {
+            .navbar {
+                padding: 0.75rem 1rem;
+            }
+            .hero-banner {
+                min-height: 360px;
+                padding: 1.75rem;
+            }
+            .hero-title {
+                font-size: 2rem;
+            }
+            .cards-grid {
+                grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+                gap: 1rem;
+            }
+            .row-2-col, .row-3-col {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+
+        const API = {
+            content: 'http://localhost:8081',
+            video: 'http://localhost:8082',
+            encoding: 'http://localhost:8083',
+            streaming: 'http://localhost:8084'
+        };
+
+        const GENRES = ['All', 'Action', 'Sci-Fi', 'Drama', 'Thriller', 'Adventure', 'Comedy', 'Documentary'];
+
+        // Curated Poster Presets
+        const SAMPLE_POSTERS = [
+            'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800&auto=format&fit=crop&q=80',
+            'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&auto=format&fit=crop&q=80',
+            'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&auto=format&fit=crop&q=80',
+            'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=800&auto=format&fit=crop&q=80',
+            'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800&auto=format&fit=crop&q=80'
+        ];
+
+        function App() {
+            // Navigation with Chrome History API
+            const [tab, setTab] = useState('browse'); // 'browse' | 'player' | 'studio' | 'watchlist'
+            const [activeMovieId, setActiveMovieId] = useState(null);
+
+            // Catalog & Watchlist Data
+            const [movies, setMovies] = useState([]);
+            const [watchlist, setWatchlist] = useState(() => {
+                try {
+                    return JSON.parse(localStorage.getItem('notified_watchlist') || '[]');
+                } catch {
+                    return [];
+                }
+            });
+            const [selectedGenre, setSelectedGenre] = useState('All');
+            const [searchQuery, setSearchQuery] = useState('');
+            const [featuredMovie, setFeaturedMovie] = useState(null);
+
+            // Backend Service Health
+            const [health, setHealth] = useState({ cs: false, vs: false, es: false, ss: false });
+
+            // Architecture Modal Ref
+            const archDialogRef = useRef(null);
+
+            // Universal Navigator (Syncs with Browser Back/Forward buttons)
+            const navigate = useCallback((targetTab, movieId = null, pushHistory = true) => {
+                setTab(targetTab);
+                if (movieId) {
+                    setActiveMovieId(movieId);
+                }
+
+                if (pushHistory) {
+                    const hash = targetTab === 'player' && movieId 
+                        ? `#watch?id=${movieId}` 
+                        : `#${targetTab}`;
+                    window.history.pushState({ tab: targetTab, movieId }, '', hash);
+                }
+            }, []);
+
+            // Handle Chrome Back / Forward Buttons
+            useEffect(() => {
+                const handlePopState = () => {
+                    const hash = window.location.hash || '#browse';
+                    if (hash.startsWith('#watch') || hash.startsWith('#player')) {
+                        const match = hash.match(/id=([^&]+)/);
+                        const id = match ? match[1] : null;
+                        navigate('player', id, false);
+                    } else if (hash === '#studio') {
+                        navigate('studio', null, false);
+                    } else if (hash === '#watchlist') {
+                        navigate('watchlist', null, false);
+                    } else {
+                        navigate('browse', null, false);
+                    }
+                };
+
+                handlePopState();
+                window.addEventListener('popstate', handlePopState);
+                return () => window.removeEventListener('popstate', handlePopState);
+            }, [navigate]);
+
+            // Save Watchlist to localStorage
+            const toggleWatchlist = (movie) => {
+                setWatchlist(prev => {
+                    const exists = prev.some(m => m.id === movie.id);
+                    const updated = exists ? prev.filter(m => m.id !== movie.id) : [...prev, movie];
+                    localStorage.setItem('notified_watchlist', JSON.stringify(updated));
+                    return updated;
+                });
+            };
+
+            // Health Checker
+            const checkHealth = useCallback(async () => {
+                const services = [
+                    { key: 'cs', url: `${API.content}/actuator/health` },
+                    { key: 'vs', url: `${API.video}/actuator/health` },
+                    { key: 'es', url: `${API.encoding}/actuator/health` },
+                    { key: 'ss', url: `${API.streaming}/actuator/health` }
+                ];
+
+                const results = {};
+                for (const s of services) {
+                    try {
+                        const res = await fetch(s.url, { method: 'GET', mode: 'cors' });
+                        results[s.key] = res.ok;
+                    } catch {
+                        try {
+                            await fetch(s.url, { method: 'GET', mode: 'no-cors' });
+                            results[s.key] = true;
+                        } catch {
+                            results[s.key] = false;
+                        }
+                    }
+                }
+                setHealth(results);
+            }, []);
+
+            // Fetch Catalog
+            const loadMovies = useCallback(async () => {
+                try {
+                    const res = await fetch(`${API.content}/api/v1/movies`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        setMovies(data);
+                        if (data.length > 0) {
+                            const ready = data.find(m => m.videoStatus === 'READY') || data[0];
+                            setFeaturedMovie(ready);
+                        }
+                    }
+                } catch (e) {
+                    console.warn("Could not load catalog:", e);
+                }
+            }, []);
+
+            useEffect(() => {
+                checkHealth();
+                loadMovies();
+                const hTimer = setInterval(checkHealth, 8000);
+                const cTimer = setInterval(loadMovies, 12000);
+                return () => {
+                    clearInterval(hTimer);
+                    clearInterval(cTimer);
+                };
+            }, [checkHealth, loadMovies]);
+
+            // Filtered Movies
+            const filteredMovies = movies.filter(m => {
+                const matchesGenre = selectedGenre === 'All' || (m.genre || '').toUpperCase() === selectedGenre.toUpperCase();
+                const matchesSearch = !searchQuery || (m.title || '').toLowerCase().includes(searchQuery.toLowerCase());
+                return matchesGenre && matchesSearch;
+            });
+
+            const allServicesLive = health.cs && health.vs && health.es && health.ss;
+
+            return (
+                <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+                    {/* Header */}
+                    <header className="navbar">
+                        {/* Brand Logo */}
+                        <div className="brand-container" onClick={() => navigate('browse')}>
+                            <div className="brand-logo-svg">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                    <path d="M4 20V4L13 14L20 4V20" stroke="url(#logoGrad)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+                                    <circle cx="20" cy="5" r="2.5" fill="#00D2FF" />
+                                    <defs>
+                                        <linearGradient id="logoGrad" x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse">
+                                            <stop stopColor="#00D2FF"/>
+                                            <stop offset="0.5" stopColor="#3B82F6"/>
+                                            <stop offset="1" stopColor="#1D4ED8"/>
+                                        </linearGradient>
+                                    </defs>
+                                </svg>
+                            </div>
+                            <div className="brand-titles">
+                                <span className="brand-name">
+                                    NOTIFIED
+                                </span>
+                                <span className="brand-sub">STREAMING PLATFORM</span>
+                            </div>
+                        </div>
+
+                        {/* Navigation Links */}
+                        <nav className="nav-center">
+                            <button 
+                                className={`nav-link-btn ${tab === 'browse' ? 'active' : ''}`}
+                                onClick={() => navigate('browse')}
+                            >
+                                🎬 Browse
+                            </button>
+                            <button 
+                                className={`nav-link-btn ${tab === 'player' ? 'active' : ''}`}
+                                onClick={() => navigate('player', activeMovieId)}
+                            >
+                                📺 Watch
+                            </button>
+                            <button 
+                                className={`nav-link-btn ${tab === 'watchlist' ? 'active' : ''}`}
+                                onClick={() => navigate('watchlist')}
+                            >
+                                ⭐ My List ({watchlist.length})
+                            </button>
+                            <button 
+                                className={`nav-link-btn ${tab === 'studio' ? 'active' : ''}`}
+                                onClick={() => navigate('studio')}
+                            >
+                                🚀 Studio & Upload
+                            </button>
+                        </nav>
+
+                        {/* Right Tools: Architecture Modal & User */}
+                        <div className="nav-right">
+                            <button 
+                                className="btn-system-status"
+                                onClick={() => archDialogRef.current?.showModal()}
+                                title="Inspect Live Microservices & Architecture"
+                            >
+                                <span className="live-dot" style={{ background: allServicesLive ? 'var(--success)' : 'var(--warning)' }}></span>
+                                <span>{allServicesLive ? 'Live Stack' : 'Connecting'}</span>
+                            </button>
+
+                            <div className="user-avatar" title="Account Settings">
+                                AD
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Body Container */}
+                    <main className="container">
+                        {tab === 'browse' && (
+                            <CatalogView 
+                                movies={filteredMovies}
+                                featuredMovie={featuredMovie}
+                                selectedGenre={selectedGenre}
+                                setSelectedGenre={setSelectedGenre}
+                                searchQuery={searchQuery}
+                                setSearchQuery={setSearchQuery}
+                                onStream={(id) => navigate('player', id)}
+                                onStudio={() => navigate('studio')}
+                                watchlist={watchlist}
+                                onToggleWatchlist={toggleWatchlist}
+                            />
+                        )}
+
+                        {tab === 'player' && (
+                            <PlayerView 
+                                movieId={activeMovieId}
+                                onBack={() => navigate('browse')}
+                                onSelectMovie={(id) => navigate('player', id)}
+                                allMovies={movies}
+                                watchlist={watchlist}
+                                onToggleWatchlist={toggleWatchlist}
+                            />
+                        )}
+
+                        {tab === 'watchlist' && (
+                            <WatchlistView 
+                                watchlist={watchlist}
+                                onStream={(id) => navigate('player', id)}
+                                onToggleWatchlist={toggleWatchlist}
+                                onBrowse={() => navigate('browse')}
+                            />
+                        )}
+
+                        {tab === 'studio' && (
+                            <StudioView 
+                                onBack={() => navigate('browse')}
+                                onReadyToPlay={(id) => navigate('player', id)}
+                                onMovieCreated={loadMovies}
+                            />
+                        )}
+                    </main>
+
+                    {/* System Architecture Modal (<dialog>) */}
+                    <dialog 
+                        ref={archDialogRef} 
+                        id="archModal" 
+                        closedby="any"
+                        aria-labelledby="archTitle"
+                        onClick={(e) => {
+                            if (e.target === archDialogRef.current) {
+                                archDialogRef.current.close();
+                            }
+                        }}
+                    >
+                        <div className="dialog-header">
+                            <div>
+                                <h3 id="archTitle" style={{ fontSize: '1.25rem', fontWeight: 800 }}>
+                                    ⚡ Distributed Streaming Architecture
+                                </h3>
+                                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                                    Event-driven microservices running live across ports 8081–8084
+                                </p>
+                            </div>
+                            <button className="btn-dialog-close" onClick={() => archDialogRef.current?.close()}>✕</button>
+                        </div>
+
+                        {/* Real-time Health Status */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginBottom: '1.5rem' }}>
+                            <div style={{ background: 'var(--bg-card)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-card)' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                    <strong style={{ fontSize: '0.85rem' }}>Content Service</strong>
+                                    <span style={{ fontSize: '0.75rem', color: health.cs ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>
+                                        {health.cs ? '● ONLINE' : '○ OFFLINE'}
+                                    </span>
+                                </div>
+                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>Port 8081 · MySQL 8.0 Catalog</span>
+                            </div>
+
+                            <div style={{ background: 'var(--bg-card)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-card)' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                    <strong style={{ fontSize: '0.85rem' }}>Video Ingestion</strong>
+                                    <span style={{ fontSize: '0.75rem', color: health.vs ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>
+                                        {health.vs ? '● ONLINE' : '○ OFFLINE'}
+                                    </span>
+                                </div>
+                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>Port 8082 · AWS S3 Multipart Ingestion</span>
+                            </div>
+
+                            <div style={{ background: 'var(--bg-card)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-card)' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                    <strong style={{ fontSize: '0.85rem' }}>Encoding Worker</strong>
+                                    <span style={{ fontSize: '0.75rem', color: health.es ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>
+                                        {health.es ? '● ONLINE' : '○ OFFLINE'}
+                                    </span>
+                                </div>
+                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>Port 8083 · FFmpeg HLS Transcoder</span>
+                            </div>
+
+                            <div style={{ background: 'var(--bg-card)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-card)' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                    <strong style={{ fontSize: '0.85rem' }}>Streaming Signer</strong>
+                                    <span style={{ fontSize: '0.75rem', color: health.ss ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>
+                                        {health.ss ? '● ONLINE' : '○ OFFLINE'}
+                                    </span>
+                                </div>
+                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>Port 8084 · Dynamic HMAC & Redis</span>
+                            </div>
+                        </div>
+
+                        {/* Pipeline Details */}
+                        <div style={{ background: 'var(--bg-elevated)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-card)', fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+                            <p style={{ fontWeight: 700, color: 'var(--cyan)', marginBottom: '4px' }}>How Notified Streams Securely:</p>
+                            <p>1. Video Service uploads raw MP4 to AWS S3 bucket and emits <code>video.uploaded</code> Kafka event.</p>
+                            <p>2. Encoding Service processes video into 4 profiles (1080p, 720p, 480p, 360p) using local FFmpeg and uploads encrypted TS chunks.</p>
+                            <p>3. Streaming Service registers playlists in Redis and dynamically generates presigned AWS HMAC tokens for every segment requested by HLS.js.</p>
+                        </div>
+                    </dialog>
+
+                    {/* Footer */}
+                    <footer className="footer">
+                        <div>
+                            <strong>Notified Streaming Cloud</strong> · Distributed Video-on-Demand
+                        </div>
+                        <div>
+                            Spring Boot 4 · Apache Kafka · AWS S3 Presigner · Redis Cache · FFmpeg Transcoder
+                        </div>
+                    </footer>
+                </div>
+            );
+        }
+
+        // ==========================================
+        // 1. CATALOG / BROWSE VIEW
+        // ==========================================
+        function CatalogView({ 
+            movies, 
+            featuredMovie, 
+            selectedGenre, 
+            setSelectedGenre, 
+            searchQuery, 
+            setSearchQuery, 
+            onStream, 
+            onStudio, 
+            watchlist, 
+            onToggleWatchlist 
+        }) {
+            const heroPoster = featuredMovie?.thumbnailUrl || SAMPLE_POSTERS[0];
+            const isHeroSaved = featuredMovie && watchlist.some(m => m.id === featuredMovie.id);
+
+            return (
+                <div>
+                    {/* Featured Cinematic Hero Banner */}
+                    {featuredMovie && (
+                        <div className="hero-banner" style={{ backgroundImage: `url(${heroPoster})` }}>
+                            <div className="hero-banner-overlay"></div>
+                            <div className="hero-banner-content">
+                                <div className="hero-badges-row">
+                                    <span className="hero-pill-category">{featuredMovie.genre || 'PREMIERE'}</span>
+                                    <span className="spec-tag">4K ULTRA HD</span>
+                                    <span className="spec-tag">DOLBY 5.1</span>
+                                    <span className="spec-tag">★ {featuredMovie.rating || '9.0'}</span>
+                                </div>
+                                <h1 className="hero-title">{featuredMovie.title}</h1>
+                                <p className="hero-desc">{featuredMovie.description || 'Experience immersive adaptive streaming with high-bitrate audio and multi-resolution video.'}</p>
+                                
+                                <div className="hero-actions">
+                                    <button className="btn btn-primary" onClick={() => onStream(featuredMovie.id)}>
+                                        ▶ Stream Now
+                                    </button>
+                                    <button className="btn btn-secondary" onClick={() => onToggleWatchlist(featuredMovie)}>
+                                        {isHeroSaved ? '✓ In My List' : '+ Add to My List'}
+                                    </button>
+                                    <button className="btn btn-secondary" onClick={onStudio}>
+                                        🚀 Upload New Video
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Search & Genre Filters */}
+                    <div className="filter-controls">
+                        <div className="search-field">
+                            <span className="search-icon-svg">🔍</span>
+                            <input 
+                                type="text"
+                                className="search-input"
+                                placeholder="Search by title, director, or actor..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                            />
+                        </div>
+
+                        <div className="genre-chips-scroll">
+                            {GENRES.map(genre => (
+                                <button
+                                    key={genre}
+                                    className={`chip ${selectedGenre === genre ? 'active' : ''}`}
+                                    onClick={() => setSelectedGenre(genre)}
+                                >
+                                    {genre}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Movie Cards Shelf */}
+                    <div className="shelf-header">
+                        <h2 className="shelf-title">
+                            {selectedGenre === 'All' ? 'Catalog Streams' : `${selectedGenre} Titles`}
+                        </h2>
+                        <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                            {movies.length} title{movies.length !== 1 ? 's' : ''} available
+                        </span>
+                    </div>
+
+                    {movies.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: '4.5rem 1rem', background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--border-card)' }}>
+                            <div style={{ fontSize: '3.2rem', marginBottom: '1rem' }}>🎥</div>
+                            <h3 style={{ fontSize: '1.35rem', marginBottom: '0.5rem' }}>No Movies Found</h3>
+                            <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', fontSize: '0.92rem' }}>
+                                Use the Studio tab to upload a video or click Demo Auto-Fill.
+                            </p>
+                            <button className="btn btn-primary" onClick={onStudio}>
+                                🚀 Open Studio & Upload
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="cards-grid">
+                            {movies.map(movie => {
+                                const isReady = movie.videoStatus === 'READY';
+                                const isEncoding = movie.videoStatus === 'ENCODING';
+                                const isUploaded = movie.videoStatus === 'UPLOADED';
+
+                                const badgeClass = isReady ? 'status-ready' :
+                                                   isEncoding ? 'status-encoding' :
+                                                   isUploaded ? 'status-uploaded' : 'status-pending';
+
+                                const poster = movie.thumbnailUrl || SAMPLE_POSTERS[1];
+                                const isSaved = watchlist.some(m => m.id === movie.id);
+
+                                return (
+                                    <article 
+                                        key={movie.id} 
+                                        className="movie-card"
+                                        onClick={() => onStream(movie.id)}
+                                    >
+                                        <div className="card-media">
+                                            <img 
+                                                src={poster} 
+                                                alt={movie.title} 
+                                                className="card-img"
+                                                loading="lazy"
+                                                onError={(e) => {
+                                                    e.target.src = SAMPLE_POSTERS[0];
+                                                }}
+                                            />
+                                            <div className="card-play-overlay">
+                                                <div className="play-circle">▶</div>
+                                            </div>
+                                            <span className={`status-badge ${badgeClass}`}>
+                                                {movie.videoStatus || 'PENDING'}
+                                            </span>
+                                        </div>
+
+                                        <div className="card-content">
+                                            <div className="card-title-row">
+                                                <div className="card-title" title={movie.title}>{movie.title}</div>
+                                                <button 
+                                                    style={{ background: 'none', border: 'none', color: isSaved ? 'var(--cyan)' : 'var(--text-muted)', cursor: 'pointer', fontSize: '1.1rem' }}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onToggleWatchlist(movie);
+                                                    }}
+                                                    title={isSaved ? "Remove from List" : "Add to List"}
+                                                >
+                                                    {isSaved ? '★' : '☆'}
+                                                </button>
+                                            </div>
+
+                                            <div className="card-meta">
+                                                <span>{movie.genre || 'VOD'} · {movie.releaseYear || 2026}</span>
+                                                <span className="rating-num">★ {movie.rating || '8.5'}</span>
+                                            </div>
+
+                                            <div className="card-btn-action">
+                                                {isReady ? (
+                                                    <button 
+                                                        className="btn btn-primary btn-full-width"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            onStream(movie.id);
+                                                        }}
+                                                    >
+                                                        ▶ Stream 1080p
+                                                    </button>
+                                                ) : (
+                                                    <button 
+                                                        className="btn btn-secondary btn-full-width"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            onStudio();
+                                                        }}
+                                                    >
+                                                        📤 Upload Video
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // ==========================================
+        // 2. VIDEO PLAYER VIEW
+        // ==========================================
+        function PlayerView({ movieId, onBack, onSelectMovie, allMovies, watchlist, onToggleWatchlist }) {
+            const videoRef = useRef(null);
+            const hlsRef = useRef(null);
+
+            const [movie, setMovie] = useState(null);
+            const [qualities, setQualities] = useState([]);
+            const [selectedQuality, setSelectedQuality] = useState(-1);
+            const [telemetry, setTelemetry] = useState({ quality: 'Auto', buffer: '0.0s', tokenExpiry: '60 min' });
+            const [showUnmuteNotice, setShowUnmuteNotice] = useState(false);
+            const [errorMsg, setErrorMsg] = useState('');
+            const [manualInput, setManualInput] = useState(movieId || '');
+
+            // Load movie metadata and HLS stream
+            useEffect(() => {
+                if (!movieId) return;
+
+                setErrorMsg('');
+                setQualities([]);
+
+                // 1. Metadata from Content Service (:8081)
+                fetch(`${API.content}/api/v1/movies/${movieId}`)
+                    .then(res => res.ok ? res.json() : null)
+                    .then(data => {
+                        if (data) setMovie(data);
+                    })
+                    .catch(console.warn);
+
+                // 2. Dynamic stream URL from Streaming Service (:8084)
+                fetch(`${API.streaming}/api/v1/stream/${movieId}`)
+                    .then(async res => {
+                        if (!res.ok) {
+                            throw new Error(`Movie stream not ready yet (HTTP ${res.status}). Verify transcoding in Studio.`);
+                        }
+                        return res.json();
+                    })
+                    .then(streamData => {
+                        setTelemetry(prev => ({ ...prev, tokenExpiry: `${streamData.expiresInMinutes || 60} min` }));
+                        initPlayer(streamData.streamingUrl);
+                    })
+                    .catch(err => {
+                        setErrorMsg(err.message);
+                    });
+
+                return () => {
+                    if (hlsRef.current) {
+                        hlsRef.current.destroy();
+                        hlsRef.current = null;
+                    }
+                };
+            }, [movieId]);
+
+            // HLS Player Initializer
+            const initPlayer = (masterUrl) => {
+                const video = videoRef.current;
+                if (!video) return;
+
+                if (hlsRef.current) {
+                    hlsRef.current.destroy();
+                }
+
+                if (Hls.isSupported()) {
+                    const hls = new Hls({
+                        enableWorker: true,
+                        lowLatencyMode: false,
+                        backBufferLength: 90
+                    });
+                    hlsRef.current = hls;
+
+                    hls.loadSource(masterUrl);
+                    hls.attachMedia(video);
+
+                    hls.on(Hls.Events.MANIFEST_PARSED, (ev, data) => {
+                        setQualities(data.levels || []);
+
+                        // Autoplay policy fallback: if sound is blocked, fallback to muted autoplay
+                        video.play().catch(() => {
+                            video.muted = true;
+                            setShowUnmuteNotice(true);
+                            video.play().catch(e => console.error("Play error:", e));
+                        });
+                    });
+
+                    hls.on(Hls.Events.LEVEL_SWITCHED, (ev, data) => {
+                        const level = hls.levels[data.level];
+                        if (level) {
+                            setTelemetry(prev => ({
+                                ...prev,
+                                quality: `${level.height}p @ ${(level.bitrate / 1000).toFixed(0)} kbps`
+                            }));
+                        }
+                    });
+
+                    hls.on(Hls.Events.ERROR, (ev, data) => {
+                        console.error('HLS error:', data);
+                        if (data.fatal) {
+                            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+                                hls.startLoad();
+                            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                                hls.recoverMediaError();
+                            } else {
+                                setErrorMsg('Stream transmission error. Please refresh or verify microservices.');
+                                hls.destroy();
+                            }
+                        }
+                    });
+
+                } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                    video.src = masterUrl;
+                    video.play().catch(() => {
+                        video.muted = true;
+                        setShowUnmuteNotice(true);
+                        video.play().catch(console.error);
+                    });
+                }
+            };
+
+            // Buffer Monitor
+            useEffect(() => {
+                const timer = setInterval(() => {
+                    const video = videoRef.current;
+                    if (video && video.buffered.length > 0) {
+                        const bufferEnd = video.buffered.end(video.buffered.length - 1);
+                        const dur = Math.max(0, bufferEnd - video.currentTime);
+                        setTelemetry(prev => ({ ...prev, buffer: `${dur.toFixed(1)}s` }));
+                    }
+                }, 1000);
+                return () => clearInterval(timer);
+            }, []);
+
+            // Quality switcher
+            const handleQualityChange = (levelIndex) => {
+                setSelectedQuality(levelIndex);
+                if (hlsRef.current) {
+                    hlsRef.current.currentLevel = levelIndex;
+                    if (levelIndex === -1) {
+                        setTelemetry(prev => ({ ...prev, quality: 'Auto (Adaptive)' }));
+                    }
+                }
+            };
+
+            const handleUnmute = () => {
+                if (videoRef.current) {
+                    videoRef.current.muted = false;
+                    setShowUnmuteNotice(false);
+                }
+            };
+
+            const isSaved = movie && watchlist.some(m => m.id === movie.id);
+
+            return (
+                <div className="player-container">
+                    <div>
+                        <button className="btn-back" onClick={onBack}>
+                            ← Back to Catalog
+                        </button>
+                    </div>
+
+                    {/* Video Player Box */}
+                    <div className="video-wrapper">
+                        <video 
+                            ref={videoRef}
+                            controls 
+                            width="1280" 
+                            height="720" 
+                            preload="metadata"
+                        />
+                        {showUnmuteNotice && (
+                            <div className="unmute-notice" onClick={handleUnmute}>
+                                🔊 Stream playing muted due to browser policy. Click here to unmute!
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Error Banner */}
+                    {errorMsg && (
+                        <div className="toast toast-error">
+                            <span>❌</span>
+                            <span>{errorMsg}</span>
+                        </div>
+                    )}
+
+                    {/* Stream Quality Bar & Telemetry HUD */}
+                    <div className="telemetry-panel">
+                        <div className="telemetry-row-top">
+                            <div className="quality-options">
+                                <span className="quality-header-label">Profile:</span>
+                                <button 
+                                    className={`btn-quality-chip ${selectedQuality === -1 ? 'active' : ''}`}
+                                    onClick={() => handleQualityChange(-1)}
+                                >
+                                    Auto
+                                </button>
+                                {qualities.map((q, idx) => (
+                                    <button 
+                                        key={idx}
+                                        className={`btn-quality-chip ${selectedQuality === idx ? 'active' : ''}`}
+                                        onClick={() => handleQualityChange(idx)}
+                                    >
+                                        {q.height}p
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <input 
+                                    type="text" 
+                                    placeholder="Enter Movie ID..."
+                                    className="field-input"
+                                    style={{ width: '280px', padding: '6px 12px', fontSize: '0.8rem' }}
+                                    value={manualInput}
+                                    onChange={(e) => setManualInput(e.target.value)}
+                                />
+                                <button 
+                                    className="btn btn-primary"
+                                    style={{ padding: '6px 14px', fontSize: '0.82rem' }}
+                                    onClick={() => manualInput && onSelectMovie(manualInput.trim())}
+                                >
+                                    Load Stream
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Telemetry Grid */}
+                        <div className="telemetry-stats-grid">
+                            <div className="stat-card">
+                                <div className="stat-label">Active Movie ID</div>
+                                <div className="stat-value" title={movieId || 'None'}>{movieId || 'No stream active'}</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-label">Bitrate & Profile</div>
+                                <div className="stat-value">{telemetry.quality}</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-label">Forward Buffer</div>
+                                <div className="stat-value">{telemetry.buffer}</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-label">S3 Token Expiry</div>
+                                <div className="stat-value">{telemetry.tokenExpiry}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Movie Metadata Card */}
+                    {movie && (
+                        <div className="player-info-card">
+                            <div className="player-header">
+                                <div>
+                                    <h1 className="player-title">{movie.title}</h1>
+                                    <div style={{ display: 'flex', gap: '10px', marginTop: '6px', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                                        <span>{movie.genre}</span>
+                                        <span>·</span>
+                                        <span>{movie.releaseYear || 2026}</span>
+                                        <span>·</span>
+                                        <span>{movie.durationMinutes || 120} mins</span>
+                                        <span>·</span>
+                                        <span className="rating-num">★ {movie.rating || '8.5'}</span>
+                                    </div>
+                                </div>
+
+                                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                                    <button 
+                                        className="btn btn-secondary"
+                                        onClick={() => onToggleWatchlist(movie)}
+                                    >
+                                        {isSaved ? '✓ Saved in List' : '+ Add to My List'}
+                                    </button>
+                                    <span className="status-badge status-ready">STREAMING READY</span>
+                                </div>
+                            </div>
+
+                            <p className="player-synopsis">
+                                {movie.description || 'No description provided for this stream.'}
+                            </p>
+
+                            <div className="player-meta-grid">
+                                <div className="meta-field">
+                                    <strong>Director</strong>
+                                    <span>{movie.director || 'Christopher Nolan'}</span>
+                                </div>
+                                <div className="meta-field">
+                                    <strong>Starring Cast</strong>
+                                    <span>{movie.cast || 'Leonardo DiCaprio, Cillian Murphy'}</span>
+                                </div>
+                                <div className="meta-field">
+                                    <strong>HLS Master Stream URL</strong>
+                                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--cyan)' }}>
+                                        {`http://localhost:8084/api/v1/stream/${movie.id}/master.m3u8`}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // ==========================================
+        // 3. WATCHLIST VIEW
+        // ==========================================
+        function WatchlistView({ watchlist, onStream, onToggleWatchlist, onBrowse }) {
+            return (
+                <div>
+                    <div className="shelf-header">
+                        <h2 className="shelf-title">My Bookmarked Streams</h2>
+                        <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                            {watchlist.length} saved title{watchlist.length !== 1 ? 's' : ''}
+                        </span>
+                    </div>
+
+                    {watchlist.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: '4.5rem 1rem', background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--border-card)' }}>
+                            <div style={{ fontSize: '3.2rem', marginBottom: '1rem' }}>⭐</div>
+                            <h3 style={{ fontSize: '1.35rem', marginBottom: '0.5rem' }}>Your Watchlist is Empty</h3>
+                            <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', fontSize: '0.92rem' }}>
+                                Add movies from the catalog to keep track of your favorite streams.
+                            </p>
+                            <button className="btn btn-primary" onClick={onBrowse}>
+                                🎬 Explore Catalog
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="cards-grid">
+                            {watchlist.map(movie => (
+                                <article 
+                                    key={movie.id} 
+                                    className="movie-card"
+                                    onClick={() => onStream(movie.id)}
+                                >
+                                    <div className="card-media">
+                                        <img 
+                                            src={movie.thumbnailUrl || SAMPLE_POSTERS[0]} 
+                                            alt={movie.title} 
+                                            className="card-img"
+                                        />
+                                        <div className="card-play-overlay">
+                                            <div className="play-circle">▶</div>
+                                        </div>
+                                    </div>
+                                    <div className="card-content">
+                                        <div className="card-title-row">
+                                            <div className="card-title">{movie.title}</div>
+                                            <button 
+                                                style={{ background: 'none', border: 'none', color: 'var(--cyan)', cursor: 'pointer', fontSize: '1.1rem' }}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    onToggleWatchlist(movie);
+                                                }}
+                                            >
+                                                ★
+                                            </button>
+                                        </div>
+                                        <div className="card-meta">
+                                            <span>{movie.genre} · {movie.releaseYear || 2026}</span>
+                                            <span className="rating-num">★ {movie.rating || '8.5'}</span>
+                                        </div>
+                                        <div className="card-btn-action">
+                                            <button className="btn btn-primary btn-full-width">
+                                                ▶ Stream Now
+                                            </button>
+                                        </div>
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // ==========================================
+        // 4. STUDIO & 1-CLICK UPLOAD VIEW
+        // ==========================================
+        function StudioView({ onBack, onReadyToPlay, onMovieCreated }) {
+            const [title, setTitle] = useState('');
+            const [genre, setGenre] = useState('ACTION');
+            const [releaseYear, setReleaseYear] = useState('2026');
+            const [rating, setRating] = useState('9.2');
+            const [durationMinutes, setDurationMinutes] = useState('135');
+            const [director, setDirector] = useState('Denis Villeneuve');
+            const [cast, setCast] = useState('Timothée Chalamet, Zendaya, Florence Pugh');
+            const [thumbnailUrl, setThumbnailUrl] = useState(SAMPLE_POSTERS[0]);
+            const [description, setDescription] = useState('An expedition across the outermost planetary perimeter navigates deep gravitational anomalies.');
+
+            const [selectedFile, setSelectedFile] = useState(null);
+            const [isDragging, setIsDragging] = useState(false);
+            const [isPublishing, setIsPublishing] = useState(false);
+            const [uploadProgress, setUploadProgress] = useState(0);
+
+            const [pipelineStep, setPipelineStep] = useState(0); // 1: Created, 2: Uploaded, 3: FFmpeg, 4: Ready
+            const [createdMovieId, setCreatedMovieId] = useState('');
+            const [toast, setToast] = useState({ msg: '', type: '' });
+
+            const fileInputRef = useRef(null);
+
+            // Auto-Fill sample metadata
+            const handleAutoFill = () => {
+                const randomPoster = SAMPLE_POSTERS[Math.floor(Math.random() * SAMPLE_POSTERS.length)];
+                setTitle('Chronicles of Orion: Odyssey');
+                setGenre('SCI_FI');
+                setReleaseYear('2026');
+                setRating('9.4');
+                setDurationMinutes('148');
+                setDirector('Christopher Nolan');
+                setCast('Cillian Murphy, Emily Blunt, Tom Hardy');
+                setThumbnailUrl(randomPoster);
+                setDescription('A classified deep-space relay captures transmissions that unlock the mathematical architecture of planetary wormholes.');
+                setToast({ msg: '⚡ Metadata pre-filled! Now drop or select a video file below.', type: 'success' });
+            };
+
+            const handleFileSelected = (files) => {
+                if (!files || files.length === 0) return;
+                const file = files[0];
+                setSelectedFile(file);
+                setToast({ msg: `Attached: ${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`, type: 'success' });
+            };
+
+            // 1-Click Publish & Video Ingestion
+            const handleOneClickPublish = async (e) => {
+                e.preventDefault();
+
+                if (!title.trim()) {
+                    setToast({ msg: 'Please enter a movie title', type: 'error' });
+                    return;
+                }
+                if (!selectedFile) {
+                    setToast({ msg: 'Please select or drop an MP4 video file to upload', type: 'error' });
+                    return;
+                }
+
+                setIsPublishing(true);
+                setUploadProgress(0);
+                setPipelineStep(1); // 1. Metadata Created
+
+                try {
+                    // Step 1: Create Movie in Content Service (:8081)
+                    const payload = {
+                        title: title.trim(),
+                        genre: genre.toUpperCase(),
+                        releaseYear: parseInt(releaseYear) || 2026,
+                        rating: parseFloat(rating) || 8.5,
+                        durationMinutes: parseInt(durationMinutes) || 120,
+                        director: director.trim(),
+                        cast: cast.trim(),
+                        thumbnailUrl: thumbnailUrl.trim(),
+                        description: description.trim()
+                    };
+
+                    const createRes = await fetch(`${API.content}/api/v1/movies`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!createRes.ok) {
+                        throw new Error(`Content Service creation failed (HTTP ${createRes.status})`);
+                    }
+
+                    const createdData = await createRes.json();
+                    const newId = createdData.id;
+                    setCreatedMovieId(newId);
+                    setToast({ msg: `✅ Auto-generated Movie ID: ${newId}. Uploading to S3...`, type: 'success' });
+                    onMovieCreated();
+
+                    // Step 2: Upload to Video Service (:8082)
+                    const formData = new FormData();
+                    formData.append('file', selectedFile);
+
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', `${API.video}/upload/${newId}`);
+
+                    xhr.upload.onprogress = (event) => {
+                        if (event.lengthComputable) {
+                            const pct = Math.round((event.loaded / event.total) * 100);
+                            setUploadProgress(pct);
+                        }
+                    };
+
+                    xhr.onload = () => {
+                        setIsPublishing(false);
+                        if (xhr.status >= 200 && xhr.status < 300) {
+                            setPipelineStep(2); // 2. Uploaded
+                            setToast({ msg: `✅ Upload Complete! Kafka triggered FFmpeg transcoding...`, type: 'success' });
+                            startPipelineTracker(newId);
+                        } else {
+                            setToast({ msg: `❌ Upload failed: ${xhr.statusText || 'HTTP ' + xhr.status}`, type: 'error' });
+                        }
+                    };
+
+                    xhr.onerror = () => {
+                        setIsPublishing(false);
+                        setToast({ msg: '❌ Network connection error during video upload', type: 'error' });
+                    };
+
+                    xhr.send(formData);
+
+                } catch (err) {
+                    setIsPublishing(false);
+                    setToast({ msg: `❌ ${err.message}`, type: 'error' });
+                }
+            };
+
+            // Real-time Pipeline Tracker
+            const startPipelineTracker = (id) => {
+                let pollCount = 0;
+                const interval = setInterval(async () => {
+                    pollCount++;
+                    try {
+                        // Check if active in Streaming Service / Redis (:8084)
+                        const streamRes = await fetch(`${API.streaming}/api/v1/stream/${id}`);
+                        if (streamRes.ok) {
+                            setPipelineStep(4); // 4. Ready!
+                            clearInterval(interval);
+                            setToast({ msg: '🎉 Transcoding Complete! Video is READY to stream!', type: 'success' });
+                            onMovieCreated();
+                            return;
+                        }
+
+                        // Check Content Service (:8081)
+                        const contentRes = await fetch(`${API.content}/api/v1/movies/${id}`);
+                        if (contentRes.ok) {
+                            const data = await contentRes.json();
+                            if (data.videoStatus === 'READY') {
+                                setPipelineStep(4);
+                                clearInterval(interval);
+                                setToast({ msg: '🎉 Transcoding Complete! Video is READY to stream!', type: 'success' });
+                                onMovieCreated();
+                                return;
+                            } else if (data.videoStatus === 'ENCODING') {
+                                setPipelineStep(3);
+                            } else if (pollCount > 1) {
+                                setPipelineStep(3); // Active FFmpeg step
+                            }
+                        }
+                    } catch (e) {
+                        console.warn(e);
+                    }
+                }, 1500);
+            };
+
+            return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                    <div>
+                        <button className="btn-back" onClick={onBack}>
+                            ← Back to Catalog
+                        </button>
+                    </div>
+
+                    <div className="studio-grid">
+                        {/* 1-Click Creator Studio */}
+                        <div className="studio-box">
+                            <div className="studio-header">
+                                <div>
+                                    <h2>Publish & Transcode Stream</h2>
+                                    <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
+                                        Target Movie ID is generated automatically — enter details & pick your video!
+                                    </p>
+                                </div>
+                                <button className="btn btn-secondary" style={{ padding: '6px 14px', fontSize: '0.8rem' }} onClick={handleAutoFill}>
+                                    ⚡ Demo Fill
+                                </button>
+                            </div>
+
+                            {toast.msg && (
+                                <div className={`toast toast-${toast.type}`}>
+                                    <span>{toast.type === 'success' ? '✅' : '❌'}</span>
+                                    <span>{toast.msg}</span>
+                                </div>
+                            )}
+
+                            <form onSubmit={handleOneClickPublish} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                <div className="form-group">
+                                    <label className="field-label">Movie Title *</label>
+                                    <input 
+                                        type="text" 
+                                        className="field-input" 
+                                        placeholder="e.g. Chronicles of Orion" 
+                                        value={title}
+                                        onChange={(e) => setTitle(e.target.value)}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="row-3-col">
+                                    <div className="form-group">
+                                        <label className="field-label">Genre</label>
+                                        <select 
+                                            className="field-select"
+                                            value={genre}
+                                            onChange={(e) => setGenre(e.target.value)}
+                                        >
+                                            <option value="ACTION">Action</option>
+                                            <option value="SCI_FI">Sci-Fi</option>
+                                            <option value="DRAMA">Drama</option>
+                                            <option value="THRILLER">Thriller</option>
+                                            <option value="ADVENTURE">Adventure</option>
+                                            <option value="COMEDY">Comedy</option>
+                                            <option value="DOCUMENTARY">Documentary</option>
+                                        </select>
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label className="field-label">Release Year</label>
+                                        <input 
+                                            type="number" 
+                                            className="field-input" 
+                                            value={releaseYear}
+                                            onChange={(e) => setReleaseYear(e.target.value)}
+                                        />
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label className="field-label">Rating</label>
+                                        <input 
+                                            type="number" 
+                                            step="0.1"
+                                            className="field-input" 
+                                            value={rating}
+                                            onChange={(e) => setRating(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="row-2-col">
+                                    <div className="form-group">
+                                        <label className="field-label">Duration (Minutes)</label>
+                                        <input 
+                                            type="number" 
+                                            className="field-input" 
+                                            value={durationMinutes}
+                                            onChange={(e) => setDurationMinutes(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="form-group">
+                                        <label className="field-label">Director</label>
+                                        <input 
+                                            type="text" 
+                                            className="field-input" 
+                                            value={director}
+                                            onChange={(e) => setDirector(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="field-label">Starring Cast</label>
+                                    <input 
+                                        type="text" 
+                                        className="field-input" 
+                                        value={cast}
+                                        onChange={(e) => setCast(e.target.value)}
+                                    />
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="field-label">Poster Image URL</label>
+                                    <input 
+                                        type="text" 
+                                        className="field-input" 
+                                        value={thumbnailUrl}
+                                        onChange={(e) => setThumbnailUrl(e.target.value)}
+                                    />
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="field-label">Synopsis</label>
+                                    <textarea 
+                                        className="field-textarea" 
+                                        rows="2"
+                                        value={description}
+                                        onChange={(e) => setDescription(e.target.value)}
+                                    ></textarea>
+                                </div>
+
+                                {/* Drag & Drop Video Input */}
+                                <div className="form-group">
+                                    <label className="field-label">Master Video File (.mp4, .mov, .mkv) *</label>
+                                    <div 
+                                        className={`drop-target ${isDragging ? 'dragover' : ''}`}
+                                        onClick={() => fileInputRef.current?.click()}
+                                        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                                        onDragLeave={() => setIsDragging(false)}
+                                        onDrop={(e) => {
+                                            e.preventDefault();
+                                            setIsDragging(false);
+                                            handleFileSelected(e.dataTransfer.files);
+                                        }}
+                                    >
+                                        <input 
+                                            ref={fileInputRef}
+                                            type="file" 
+                                            accept="video/*" 
+                                            style={{ display: 'none' }}
+                                            onChange={(e) => handleFileSelected(e.target.files)}
+                                        />
+                                        <div className="drop-icon">📹</div>
+                                        <div className="drop-title">
+                                            {selectedFile ? `Attached: ${selectedFile.name}` : 'Click or Drag & Drop MP4 Video File'}
+                                        </div>
+                                        <div className="drop-hint">
+                                            {selectedFile ? `File size: ${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB` : 'Raw 1080p, 4K video files supported'}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button 
+                                    type="submit" 
+                                    className="btn btn-primary"
+                                    style={{ width: '100%', padding: '0.9rem', fontSize: '1rem', marginTop: '0.5rem' }}
+                                    disabled={isPublishing}
+                                >
+                                    {isPublishing ? `⏳ Ingesting to S3... (${uploadProgress}%)` : '🚀 Publish & Transcode Movie'}
+                                </button>
+                            </form>
+                        </div>
+
+                        {/* Pipeline Telemetry Card */}
+                        <div className="studio-box">
+                            <div className="studio-header">
+                                <h2>Transcoding Pipeline</h2>
+                                {createdMovieId && (
+                                    <span style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--cyan)' }}>
+                                        {createdMovieId.substring(0, 16)}...
+                                    </span>
+                                )}
+                            </div>
+
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                                Notified uses an event-driven architecture. Once uploaded, Apache Kafka notifies the FFmpeg worker to encode the video into 4 HLS qualities (1080p, 720p, 480p, 360p) and publishes to S3.
+                            </p>
+
+                            {/* Upload Progress */}
+                            {isPublishing && (
+                                <div className="progress-container">
+                                    <div className="progress-labels">
+                                        <span>Uploading to S3 (Video Service)...</span>
+                                        <span style={{ fontFamily: 'var(--font-mono)' }}>{uploadProgress}%</span>
+                                    </div>
+                                    <div className="progress-track">
+                                        <div className="progress-bar" style={{ width: `${uploadProgress}%` }}></div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* 4 Pipeline Steps */}
+                            <div className="stepper-grid">
+                                <div className={`step-col ${pipelineStep >= 1 ? (pipelineStep > 1 ? 'completed' : 'active') : ''}`}>
+                                    <div className="step-badge">{pipelineStep > 1 ? '✓' : '1'}</div>
+                                    <span className="step-title">Created</span>
+                                </div>
+                                <div className={`step-col ${pipelineStep >= 2 ? (pipelineStep > 2 ? 'completed' : 'active') : ''}`}>
+                                    <div className="step-badge">{pipelineStep > 2 ? '✓' : '2'}</div>
+                                    <span className="step-title">Uploaded</span>
+                                </div>
+                                <div className={`step-col ${pipelineStep >= 3 ? (pipelineStep > 3 ? 'completed' : 'active') : ''}`}>
+                                    <div className="step-badge">{pipelineStep > 3 ? '✓' : '3'}</div>
+                                    <span className="step-title">FFmpeg</span>
+                                </div>
+                                <div className={`step-col ${pipelineStep >= 4 ? 'completed' : ''}`}>
+                                    <div className="step-badge">{pipelineStep >= 4 ? '✓' : '4'}</div>
+                                    <span className="step-title">Ready</span>
+                                </div>
+                            </div>
+
+                            {/* Action Button when Ready */}
+                            {pipelineStep === 4 && (
+                                <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <div className="toast toast-success">
+                                        <span>🎬</span>
+                                        <span>Video is ready to stream with adaptive multi-bitrate HLS!</span>
+                                    </div>
+                                    <button 
+                                        className="btn btn-success"
+                                        style={{ width: '100%', padding: '0.85rem' }}
+                                        onClick={() => onReadyToPlay(createdMovieId)}
+                                    >
+                                        ▶ Stream Encoded Video Now
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Production Blueprint Information */}
+                            <div style={{ marginTop: 'auto', background: 'var(--bg-elevated)', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-card)' }}>
+                                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--cyan)', textTransform: 'uppercase', marginBottom: '8px' }}>
+                                    Enterprise Microservice Pipeline
+                                </div>
+                                <ul style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', paddingLeft: '1.2rem', lineHeight: '1.6' }}>
+                                    <li><strong>Content Service (:8081)</strong>: Metadata schema in MySQL.</li>
+                                    <li><strong>Video Service (:8082)</strong>: High-speed S3 raw chunked ingestion.</li>
+                                    <li><strong>Kafka Event Bus</strong>: <code>video.uploaded</code> & <code>video.encoded</code> topics.</li>
+                                    <li><strong>Encoding Service (:8083)</strong>: Local FFmpeg multi-bitrate transcoder.</li>
+                                    <li><strong>Streaming Service (:8084)</strong>: Dynamic HMAC S3 signing & Redis caching.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Render React 18 Application Root
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

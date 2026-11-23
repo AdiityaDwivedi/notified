@@ -16,35 +16,33 @@ public class VideoUploadedEncodedEventConsumer {
 
     private final ContentService contentService;
 
-    @KafkaListener(
-            topics = "video.uploaded"
-    )
-    public void consumerVideoUploadedEvent(
-            @Payload Map<String, Object> payload){
+    @KafkaListener(topics = "video.uploaded", groupId = "content-service-group")
+    public void consumeVideoUploadedEvent(@Payload Map<String, Object> payload) {
+        if (payload == null) return;
         String movieId = (String) payload.get("movieId");
-        String videoKey= (String) payload.get("videoKey");
+        String videoKey = (String) payload.get("videoKey");
 
-        log.info("Video uploaded for movie: {} key: {}", movieId, videoKey);
-        contentService.updateVideoKey(movieId, videoKey);
+        log.info("Kafka consumer: Video uploaded for movie: {} key: {}", movieId, videoKey);
+        if (movieId != null && videoKey != null) {
+            contentService.updateVideoKey(movieId, videoKey);
+        }
     }
 
-    @KafkaListener(
-            topics = "video.encoded"
-    )
-    public void consumeVideoEncodedEvent(
-            @Payload Map<String, Object> payload){
+    @KafkaListener(topics = "video.encoded", groupId = "content-service-group")
+    public void consumeVideoEncodedEvent(@Payload Map<String, Object> payload) {
+        if (payload == null) return;
         String movieId = (String) payload.get("movieId");
         String hlsUrl = (String) payload.get("hlsUrl");
-        boolean success = (Boolean) payload.get("success");
+        Object successObj = payload.get("success");
+        boolean success = Boolean.TRUE.equals(successObj) || "true".equalsIgnoreCase(String.valueOf(successObj));
 
-        if(success){
-            contentService.updateHlsUrl(movieId, hlsUrl);
-        }
-        else{
-            String errorMessage = (String) payload.get("errorMessage");
-            contentService.updateVideoStatus(movieId, VideoStatus.FAILED);
+        log.info("Kafka consumer: Video encoded for movie: {} success: {}", movieId, success);
+        if (movieId != null) {
+            if (success) {
+                contentService.updateHlsUrl(movieId, hlsUrl);
+            } else {
+                contentService.updateVideoStatus(movieId, VideoStatus.FAILED);
+            }
         }
     }
-
-
 }

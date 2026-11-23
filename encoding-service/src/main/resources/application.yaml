@@ -45,5 +45,8 @@ encoding:
 management:
   endpoints:
     web:
+      cors:
+        allowed-origins: "*"
+        allowed-methods: "*"
       exposure:
         include: health,info

@@ -10,14 +10,13 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 
 @RestController
-@RequestMapping
 @Slf4j
 @RequiredArgsConstructor
 public class VideoController {
 
     private final VideoService videoService;
 
-    @PostMapping("/upload/{movieId}")
+    @PostMapping(value = {"/upload/{movieId}", "/api/v1/videos/upload/{movieId}"})
     public ResponseEntity<String> uploadVideo(
             @PathVariable String movieId,
             @RequestParam("file") MultipartFile file) throws IOException {
@@ -35,6 +34,13 @@ public class VideoController {
                 "Video uploaded successfully! Key: " + videoKey +
                         " — Encoding started automatically via Kafka"
         );
+    }
+
+    @PostMapping("/api/v1/videos/upload")
+    public ResponseEntity<String> uploadVideoWithParam(
+            @RequestParam("movieId") String movieId,
+            @RequestParam("file") MultipartFile file) throws IOException {
+        return uploadVideo(movieId, file);
     }
 }
 

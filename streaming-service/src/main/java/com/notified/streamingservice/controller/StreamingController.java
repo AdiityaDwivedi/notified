@@ -34,6 +34,25 @@ public class StreamingController {
     }
 
     /**
+     * Serve master m3u8 playlist with variant playlists routed to getSignedPlaylist.
+     * GET /api/v1/stream/{movieId}/master.m3u8
+     */
+    @GetMapping("/{movieId}/master.m3u8")
+    public ResponseEntity<String> getMasterPlaylist(
+            @PathVariable String movieId) {
+
+        log.info("Master playlist request for movie: {}", movieId);
+        try {
+            String masterContent = streamingService.getMasterPlaylist(movieId);
+            return ResponseEntity.ok()
+                    .header("Content-Type", "application/x-mpegURL")
+                    .body(masterContent);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    /**
      * Serve signed m3u8 playlist content.
      * Called by HLS player for each quality playlist.
      *

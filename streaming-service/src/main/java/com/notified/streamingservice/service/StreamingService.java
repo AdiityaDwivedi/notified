@@ -40,24 +40,13 @@ public class StreamingService {
 
     /**
      * Get streaming URL for a movie.
-     * Reads master.m3u8 from S3
-     * Signs every segment URL individually
-     * Returns modified m3u8 as a string
+     * Serves master.m3u8 through streaming-service so variant playlists
+     * and segments are dynamically signed.
      */
     public StreamingResponse getStreamingUrl(String movieId) {
         log.info("Getting streaming URL for movie: {}", movieId);
 
-        // Check Redis cache first
-        String cacheKey = STREAMING_URL_CACHE_PREFIX + movieId;
-        String cachedUrl = redisTemplate.opsForValue().get(cacheKey);
-
-        if (cachedUrl != null) {
-            log.info("Returning cached streaming URL for movie: {}", movieId);
-            return new StreamingResponse(movieId, cachedUrl,
-                    "1080p, 720p, 480p, 360p", presignedUrlExpiry);
-        }
-
-        // Get master playlist key from Redis
+        // Verify master playlist key exists in Redis
         String playlistKey = redisTemplate.opsForValue()
                 .get(MASTER_PLAYLIST_KEY_PREFIX + movieId);
 
@@ -65,25 +54,48 @@ public class StreamingService {
             throw new RuntimeException("Movie not ready for streaming: " + movieId);
         }
 
-        // Generate presigned URL for master playlist
-        String presignedMasterUrl = generatePresignedUrl(playlistKey);
-
-        // Cache in Redis for 55 minutes
-        redisTemplate.opsForValue().set(
-                cacheKey,
-                presignedMasterUrl,
-                55,
-                TimeUnit.MINUTES
-        );
-
-        log.info("Streaming URL generated and cached for movie: {}", movieId);
+        String masterUrl = "http://localhost:8084/api/v1/stream/" + movieId + "/master.m3u8";
 
         return new StreamingResponse(
                 movieId,
-                presignedMasterUrl,
+                masterUrl,
                 "1080p, 720p, 480p, 360p",
                 presignedUrlExpiry
         );
+    }
+
+    /**
+     * Build and serve master.m3u8 with variant playlists routed
+     * through this streaming service for dynamic segment signing.
+     */
+    public String getMasterPlaylist(String movieId) {
+        log.info("Generating master.m3u8 for movie: {}", movieId);
+
+        String playlistKey = redisTemplate.opsForValue()
+                .get(MASTER_PLAYLIST_KEY_PREFIX + movieId);
+
+        if (playlistKey == null) {
+            throw new RuntimeException("Movie not ready for streaming: " + movieId);
+        }
+
+        String basePath = playlistKey.substring(0, playlistKey.lastIndexOf("/") + 1);
+        String s3Master = readFromS3(playlistKey);
+
+        StringBuilder sb = new StringBuilder();
+        for (String line : s3Master.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                sb.append(line).append("\n");
+            } else {
+                String variantKey = basePath + trimmed;
+                sb.append("http://localhost:8084/api/v1/stream/")
+                  .append(movieId)
+                  .append("/playlist?path=")
+                  .append(variantKey)
+                  .append("\n");
+            }
+        }
+        return sb.toString();
     }
 
     /**

@@ -55,7 +55,11 @@ public class ContentService {
         response.setThumbnailUrl(movie.getThumbnailUrl());
         response.setDurationMinutes(movie.getDurationMinutes());
         response.setVideoKey(movie.getVideoKey());
-        response.setVideoStatus(movie.getVideoStatus());
+        VideoStatus status = movie.getVideoStatus();
+        if (movie.getHlsUrl() != null && !movie.getHlsUrl().isEmpty()) {
+            status = VideoStatus.READY;
+        }
+        response.setVideoStatus(status);
         response.setHlsUrl(movie.getHlsUrl());
         response.setCreatedAt(movie.getCreatedAt());
 
@@ -97,7 +101,9 @@ public class ContentService {
                 orElseThrow(() -> new RuntimeException("Movie not found: " + movieId));
 
         movie.setVideoKey(videoKey);
-        movie.setVideoStatus(VideoStatus.UPLOADED);
+        if (movie.getVideoStatus() != VideoStatus.READY) {
+            movie.setVideoStatus(VideoStatus.UPLOADED);
+        }
         movieRepository.save(movie);
     }
 
