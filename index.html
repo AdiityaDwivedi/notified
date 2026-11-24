@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Notified — Next-Gen Video Streaming</title>
 
+    <!-- Runtime Cloud Configuration -->
+    <script src="config.js"></script>
+
     <!-- React 18 & ReactDOM -->
     <script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -1143,11 +1146,15 @@
     <script type="text/babel">
         const { useState, useEffect, useRef, useCallback } = React;
 
+        // Dynamic Cloud & Local API Resolution (Vercel & Render Ready)
+        const savedEndpoints = (() => {
+            try { return JSON.parse(localStorage.getItem('notified_api_endpoints') || '{}'); } catch { return {}; }
+        })();
         const API = {
-            content: 'http://localhost:8081',
-            video: 'http://localhost:8082',
-            encoding: 'http://localhost:8083',
-            streaming: 'http://localhost:8084'
+            content: (window.NOTIFIED_CONFIG?.contentApiUrl || savedEndpoints.content || 'http://localhost:8081').replace(/\/$/, ''),
+            video: (window.NOTIFIED_CONFIG?.videoApiUrl || savedEndpoints.video || 'http://localhost:8082').replace(/\/$/, ''),
+            encoding: (window.NOTIFIED_CONFIG?.encodingApiUrl || savedEndpoints.encoding || 'http://localhost:8083').replace(/\/$/, ''),
+            streaming: (window.NOTIFIED_CONFIG?.streamingApiUrl || savedEndpoints.streaming || 'http://localhost:8084').replace(/\/$/, '')
         };
 
         const GENRES = ['All', 'Action', 'Sci-Fi', 'Drama', 'Thriller', 'Adventure', 'Comedy', 'Documentary'];
@@ -1184,6 +1191,29 @@
 
             // Architecture Modal Ref
             const archDialogRef = useRef(null);
+
+            // Cloud & Local Endpoint Configuration (Vercel & Render Integration)
+            const [showEndpointConfig, setShowEndpointConfig] = useState(false);
+            const [customContentUrl, setCustomContentUrl] = useState(API.content);
+            const [customVideoUrl, setCustomVideoUrl] = useState(API.video);
+            const [customEncodingUrl, setCustomEncodingUrl] = useState(API.encoding);
+            const [customStreamingUrl, setCustomStreamingUrl] = useState(API.streaming);
+
+            const saveCustomEndpoints = () => {
+                const endpoints = {
+                    content: customContentUrl.trim() || 'http://localhost:8081',
+                    video: customVideoUrl.trim() || 'http://localhost:8082',
+                    encoding: customEncodingUrl.trim() || 'http://localhost:8083',
+                    streaming: customStreamingUrl.trim() || 'http://localhost:8084'
+                };
+                localStorage.setItem('notified_api_endpoints', JSON.stringify(endpoints));
+                window.location.reload();
+            };
+
+            const resetEndpointsToLocal = () => {
+                localStorage.removeItem('notified_api_endpoints');
+                window.location.reload();
+            };
 
             // Universal Navigator (Syncs with Browser Back/Forward buttons)
             const navigate = useCallback((targetTab, movieId = null, pushHistory = true) => {
@@ -1486,6 +1516,98 @@
                             <p>1. Video Service uploads raw MP4 to AWS S3 bucket and emits <code>video.uploaded</code> Kafka event.</p>
                             <p>2. Encoding Service processes video into 4 profiles (1080p, 720p, 480p, 360p) using local FFmpeg and uploads encrypted TS chunks.</p>
                             <p>3. Streaming Service registers playlists in Redis and dynamically generates presigned AWS HMAC tokens for every segment requested by HLS.js.</p>
+                        </div>
+
+                        {/* Cloud & Local Endpoints Configuration (Vercel & Render Integration) */}
+                        <div style={{ marginTop: '1.25rem', background: 'var(--bg-elevated)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-card)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <div>
+                                    <strong style={{ fontSize: '0.88rem', color: 'var(--text-primary)' }}>🌐 Live Backend Endpoints (Cloud / Local)</strong>
+                                    <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                                        Active Content API: <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--cyan)' }}>{API.content}</span>
+                                    </p>
+                                </div>
+                                <button 
+                                    type="button"
+                                    className="btn btn-secondary" 
+                                    style={{ padding: '5px 12px', fontSize: '0.75rem' }}
+                                    onClick={() => setShowEndpointConfig(!showEndpointConfig)}
+                                >
+                                    {showEndpointConfig ? 'Hide Config' : '⚙️ Configure Cloud URLs'}
+                                </button>
+                            </div>
+
+                            {showEndpointConfig && (
+                                <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-card)' }}>
+                                    <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: '1.4' }}>
+                                        When deployed to Vercel, paste your live Render/cloud microservice URLs below to connect:
+                                    </p>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+                                        <div>
+                                            <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Content Service (:8081)</label>
+                                            <input 
+                                                type="text" 
+                                                className="field-input" 
+                                                style={{ padding: '6px 8px', fontSize: '0.78rem' }}
+                                                value={customContentUrl} 
+                                                onChange={(e) => setCustomContentUrl(e.target.value)} 
+                                                placeholder="https://content.onrender.com"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Video Service (:8082)</label>
+                                            <input 
+                                                type="text" 
+                                                className="field-input" 
+                                                style={{ padding: '6px 8px', fontSize: '0.78rem' }}
+                                                value={customVideoUrl} 
+                                                onChange={(e) => setCustomVideoUrl(e.target.value)} 
+                                                placeholder="https://video.onrender.com"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Encoding Service (:8083)</label>
+                                            <input 
+                                                type="text" 
+                                                className="field-input" 
+                                                style={{ padding: '6px 8px', fontSize: '0.78rem' }}
+                                                value={customEncodingUrl} 
+                                                onChange={(e) => setCustomEncodingUrl(e.target.value)} 
+                                                placeholder="https://encoding.onrender.com"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Streaming Service (:8084)</label>
+                                            <input 
+                                                type="text" 
+                                                className="field-input" 
+                                                style={{ padding: '6px 8px', fontSize: '0.78rem' }}
+                                                value={customStreamingUrl} 
+                                                onChange={(e) => setCustomStreamingUrl(e.target.value)} 
+                                                placeholder="https://streaming.onrender.com"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '6px' }}>
+                                        <button 
+                                            type="button" 
+                                            className="btn btn-secondary" 
+                                            style={{ padding: '6px 12px', fontSize: '0.78rem' }} 
+                                            onClick={resetEndpointsToLocal}
+                                        >
+                                            Reset to Local (localhost)
+                                        </button>
+                                        <button 
+                                            type="button" 
+                                            className="btn btn-primary" 
+                                            style={{ padding: '6px 14px', fontSize: '0.78rem' }} 
+                                            onClick={saveCustomEndpoints}
+                                        >
+                                            Save & Reconnect
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </dialog>
 

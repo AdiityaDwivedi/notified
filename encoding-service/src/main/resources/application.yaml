@@ -2,7 +2,7 @@ spring:
   application:
     name: encoding-service
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       group-id: encoding-service-group
       auto-offset-reset: earliest
@@ -24,7 +24,7 @@ spring:
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 
 server:
-  port: 8083
+  port: ${PORT:8083}
 
 # AWS Configuration
 aws:
@@ -37,10 +37,6 @@ aws:
 # FFmpeg Configuration
 ffmpeg:
   path: ${FFMPEG_PATH:ffmpeg}
-
-# Temp directory for encoding
-encoding:
-  temp-dir: ${TEMP_DIR:/tmp/notified/encoding}
 
 management:
   endpoints:

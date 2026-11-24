@@ -1,0 +1,117 @@
+# ==========================================
+# NOTIFIED — RENDER BLUEPRINT CONFIGURATION
+# ==========================================
+# Deploy all microservices and the web player to Render in one click.
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  # ─────────────────────────────────────────
+  # 1. Content Service (Catalog & MySQL API)
+  # ─────────────────────────────────────────
+  - type: web
+    name: notified-content-service
+    runtime: docker
+    dockerfilePath: content-service/Dockerfile
+    dockerContext: content-service
+    plan: free
+    region: oregon
+    envVars:
+      - key: PORT
+        value: 8081
+      - key: SPRING_DATASOURCE_URL
+        sync: false # Set to your cloud MySQL connection string
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: KAFKA_BOOTSTRAP_SERVERS
+        sync: false # Set to your cloud Kafka broker address
+
+  # ─────────────────────────────────────────
+  # 2. Video Ingestion Service (S3 Uploader)
+  # ─────────────────────────────────────────
+  - type: web
+    name: notified-video-service
+    runtime: docker
+    dockerfilePath: video-service/Dockerfile
+    dockerContext: video-service
+    plan: free
+    region: oregon
+    envVars:
+      - key: PORT
+        value: 8082
+      - key: AWS_ACCESS_KEY
+        sync: false
+      - key: AWS_SECRET_KEY
+        sync: false
+      - key: AWS_REGION
+        value: ap-southeast-2
+      - key: AWS_BUCKET_NAME
+        value: notified-streaming-videos-559272000110-ap-southeast-2-an
+      - key: KAFKA_BOOTSTRAP_SERVERS
+        sync: false
+
+  # ─────────────────────────────────────────
+  # 3. Encoding Service (FFmpeg Worker)
+  # ─────────────────────────────────────────
+  - type: worker
+    name: notified-encoding-service
+    runtime: docker
+    dockerfilePath: encoding-service/Dockerfile
+    dockerContext: encoding-service
+    plan: standard # Recommended for CPU-intensive FFmpeg transcoding
+    region: oregon
+    envVars:
+      - key: AWS_ACCESS_KEY
+        sync: false
+      - key: AWS_SECRET_KEY
+        sync: false
+      - key: AWS_REGION
+        value: ap-southeast-2
+      - key: AWS_BUCKET_NAME
+        value: notified-streaming-videos-559272000110-ap-southeast-2-an
+      - key: KAFKA_BOOTSTRAP_SERVERS
+        sync: false
+      - key: FFMPEG_PATH
+        value: ffmpeg
+
+  # ─────────────────────────────────────────
+  # 4. Streaming Service (HMAC Signer & Cache)
+  # ─────────────────────────────────────────
+  - type: web
+    name: notified-streaming-service
+    runtime: docker
+    dockerfilePath: streaming-service/Dockerfile
+    dockerContext: streaming-service
+    plan: free
+    region: oregon
+    envVars:
+      - key: PORT
+        value: 8084
+      - key: AWS_ACCESS_KEY
+        sync: false
+      - key: AWS_SECRET_KEY
+        sync: false
+      - key: AWS_REGION
+        value: ap-southeast-2
+      - key: AWS_BUCKET_NAME
+        value: notified-streaming-videos-559272000110-ap-southeast-2-an
+      - key: REDIS_HOST
+        sync: false # Set to your cloud Redis host (e.g. Upstash)
+      - key: REDIS_PORT
+        sync: false
+      - key: KAFKA_BOOTSTRAP_SERVERS
+        sync: false
+
+  # ─────────────────────────────────────────
+  # 5. Web Static Application (Frontend)
+  # ─────────────────────────────────────────
+  - type: web
+    name: notified-web-player
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

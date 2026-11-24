@@ -126,6 +126,14 @@ public class ContentService {
         movie.setVideoStatus(status);
         movieRepository.save(movie);
     }
+
+    public void deleteMovie(String movieId) {
+        log.info("Deleting movie with ID: {}", movieId);
+        Movie movie = movieRepository.findById(movieId)
+                .orElseThrow(() -> new RuntimeException("Movie not found: " + movieId));
+        movieRepository.delete(movie);
+        log.info("Movie {} deleted successfully", movieId);
+    }
 }
 
 

@@ -54,8 +54,13 @@ public class ContentController {
         return ResponseEntity.ok(contentService.searchMovies(title));
     }
 
-
-
+    //delete movie by id
+    @DeleteMapping("/{movieId}")
+    public ResponseEntity<Void> deleteMovie(@PathVariable String movieId) {
+        log.info("REST request to delete movie: {}", movieId);
+        contentService.deleteMovie(movieId);
+        return ResponseEntity.noContent().build();
+    }
 }
 
 
