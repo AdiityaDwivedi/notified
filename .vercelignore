@@ -1,0 +1,11 @@
+content-service/
+video-service/
+encoding-service/
+streaming-service/
+docs/
+sample-5s.mp4
+docker-compose.yml
+render.yaml
+.idea/
+.vscode/
+.DS_Store
