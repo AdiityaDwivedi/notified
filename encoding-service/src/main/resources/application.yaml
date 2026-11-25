@@ -3,6 +3,8 @@ spring:
     name: encoding-service
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
     consumer:
       group-id: encoding-service-group
       auto-offset-reset: earliest
@@ -37,6 +39,9 @@ aws:
 # FFmpeg Configuration
 ffmpeg:
   path: ${FFMPEG_PATH:ffmpeg}
+
+encoding:
+  temp-dir: ${ENCODING_TEMP_DIR:/tmp/encoding}
 
 management:
   endpoints:

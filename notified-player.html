@@ -1147,14 +1147,30 @@
         const { useState, useEffect, useRef, useCallback } = React;
 
         // Dynamic Cloud & Local API Resolution (Vercel & Render Ready)
+        const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const defaultContent = isLocalHost ? 'http://localhost:8081' : 'https://notified-content-service.onrender.com';
+        const defaultVideo = isLocalHost ? 'http://localhost:8082' : 'https://notified-video-service.onrender.com';
+        const defaultEncoding = isLocalHost ? 'http://localhost:8083' : 'https://notified-encoding-service.onrender.com';
+        const defaultStreaming = isLocalHost ? 'http://localhost:8084' : 'https://notified-streaming-service.onrender.com';
+
         const savedEndpoints = (() => {
-            try { return JSON.parse(localStorage.getItem('notified_api_endpoints') || '{}'); } catch { return {}; }
+            try {
+                const parsed = JSON.parse(localStorage.getItem('notified_api_endpoints') || '{}');
+                // Prevent mixed-content failures if user visits over HTTPS with stale localhost endpoints
+                if (window.location.protocol === 'https:') {
+                    if (parsed.content && parsed.content.startsWith('http://localhost')) delete parsed.content;
+                    if (parsed.video && parsed.video.startsWith('http://localhost')) delete parsed.video;
+                    if (parsed.encoding && parsed.encoding.startsWith('http://localhost')) delete parsed.encoding;
+                    if (parsed.streaming && parsed.streaming.startsWith('http://localhost')) delete parsed.streaming;
+                }
+                return parsed;
+            } catch { return {}; }
         })();
         const API = {
-            content: (window.NOTIFIED_CONFIG?.contentApiUrl || savedEndpoints.content || 'http://localhost:8081').replace(/\/$/, ''),
-            video: (window.NOTIFIED_CONFIG?.videoApiUrl || savedEndpoints.video || 'http://localhost:8082').replace(/\/$/, ''),
-            encoding: (window.NOTIFIED_CONFIG?.encodingApiUrl || savedEndpoints.encoding || 'http://localhost:8083').replace(/\/$/, ''),
-            streaming: (window.NOTIFIED_CONFIG?.streamingApiUrl || savedEndpoints.streaming || 'http://localhost:8084').replace(/\/$/, '')
+            content: (savedEndpoints.content || window.NOTIFIED_CONFIG?.contentApiUrl || defaultContent).replace(/\/$/, ''),
+            video: (savedEndpoints.video || window.NOTIFIED_CONFIG?.videoApiUrl || defaultVideo).replace(/\/$/, ''),
+            encoding: (savedEndpoints.encoding || window.NOTIFIED_CONFIG?.encodingApiUrl || defaultEncoding).replace(/\/$/, ''),
+            streaming: (savedEndpoints.streaming || window.NOTIFIED_CONFIG?.streamingApiUrl || defaultStreaming).replace(/\/$/, '')
         };
 
         const GENRES = ['All', 'Action', 'Sci-Fi', 'Drama', 'Thriller', 'Adventure', 'Comedy', 'Documentary'];
@@ -1391,9 +1407,7 @@
                                 <span>{allServicesLive ? 'Live Stack' : 'Connecting'}</span>
                             </button>
 
-                            <div className="user-avatar" title="Account Settings">
-                                AD
-                            </div>
+
                         </div>
                     </header>
 

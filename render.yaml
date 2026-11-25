@@ -26,6 +26,12 @@ services:
         sync: false
       - key: KAFKA_BOOTSTRAP_SERVERS
         sync: false # Set to your cloud Kafka broker address
+      - key: KAFKA_SECURITY_PROTOCOL
+        sync: false
+      - key: KAFKA_SASL_MECHANISM
+        sync: false
+      - key: KAFKA_SASL_JAAS_CONFIG
+        sync: false
 
   # ─────────────────────────────────────────
   # 2. Video Ingestion Service (S3 Uploader)
@@ -49,6 +55,12 @@ services:
       - key: AWS_BUCKET_NAME
         value: notified-streaming-videos-559272000110-ap-southeast-2-an
       - key: KAFKA_BOOTSTRAP_SERVERS
+        sync: false
+      - key: KAFKA_SECURITY_PROTOCOL
+        sync: false
+      - key: KAFKA_SASL_MECHANISM
+        sync: false
+      - key: KAFKA_SASL_JAAS_CONFIG
         sync: false
 
   # ─────────────────────────────────────────
@@ -74,8 +86,16 @@ services:
         value: notified-streaming-videos-559272000110-ap-southeast-2-an
       - key: KAFKA_BOOTSTRAP_SERVERS
         sync: false
+      - key: KAFKA_SECURITY_PROTOCOL
+        sync: false
+      - key: KAFKA_SASL_MECHANISM
+        sync: false
+      - key: KAFKA_SASL_JAAS_CONFIG
+        sync: false
       - key: FFMPEG_PATH
         value: ffmpeg
+      - key: ENCODING_TEMP_DIR
+        value: /tmp/encoding
 
   # ─────────────────────────────────────────
   # 4. Streaming Service (HMAC Signer & Cache)
@@ -102,7 +122,15 @@ services:
         sync: false # Set to your cloud Redis host (e.g. Upstash)
       - key: REDIS_PORT
         sync: false
+      - key: REDIS_PASSWORD
+        sync: false
       - key: KAFKA_BOOTSTRAP_SERVERS
+        sync: false
+      - key: KAFKA_SECURITY_PROTOCOL
+        sync: false
+      - key: KAFKA_SASL_MECHANISM
+        sync: false
+      - key: KAFKA_SASL_JAAS_CONFIG
         sync: false
 
   # ─────────────────────────────────────────
