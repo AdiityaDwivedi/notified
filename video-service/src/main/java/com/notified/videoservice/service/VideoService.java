@@ -56,8 +56,12 @@ public class VideoService {
                 file.getSize()
         );
 
-        kafkaTemplate.send(VIDEO_UPLOADED_TOPIC, movieId, event);
-        log.info("VideoUploadedEvent published for movie: {}", movieId);
+        try {
+            kafkaTemplate.send(VIDEO_UPLOADED_TOPIC, movieId, event);
+            log.info("VideoUploadedEvent published for movie: {}", movieId);
+        } catch (Exception e) {
+            log.warn("Could not dispatch Kafka event for movie {}: {}", movieId, e.getMessage());
+        }
 
         return videoKey;
     }

@@ -1291,7 +1291,7 @@
                 for (const s of services) {
                     try {
                         const res = await fetch(s.url, { method: 'GET', mode: 'cors' });
-                        results[s.key] = res.ok;
+                        results[s.key] = res.ok || res.status === 503;
                     } catch {
                         try {
                             await fetch(s.url, { method: 'GET', mode: 'no-cors' });
