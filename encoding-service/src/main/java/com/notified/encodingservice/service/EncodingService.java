@@ -15,6 +15,8 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -34,7 +36,7 @@ public class EncodingService {
     @Value("${aws.s3.bucket-name}")
     private String bucketName;
 
-    @Value("${ffmpeg.path}")
+    @Value("${ffmpeg.path:ffmpeg}")
     private String ffmpegPath;
 
     @Value("${encoding.temp-dir:/tmp/encoding}")
@@ -44,6 +46,11 @@ public class EncodingService {
     private String contentServiceUrl;
 
     private static final String VIDEO_ENCODED_TOPIC = "video.encoded";
+
+    // Telemetry and status tracking for observability
+    public static volatile String lastEncodingStage = "Idle";
+    public static volatile String lastEncodingError = "None";
+    public static volatile String lastProcessedMovie = "None";
 
     // Track in-progress jobs to avoid running redundant duplicate transcode processes
     private final Set<String> activeJobs = ConcurrentHashMap.newKeySet();
@@ -61,6 +68,8 @@ public class EncodingService {
      */
     public void encodeVideo(VideoUploadedEvent event) {
         String movieId = event.getMovieId();
+        lastProcessedMovie = movieId;
+        lastEncodingStage = "Starting pipeline";
         log.info("Starting encoding pipeline request for movie: {}", movieId);
 
         // Deduplicate simultaneous requests
@@ -74,12 +83,15 @@ public class EncodingService {
 
         // Fast-path: Check if already encoded in S3
         try {
+            lastEncodingStage = "Checking S3 cache";
             s3Client.headObject(HeadObjectRequest.builder()
                     .bucket(bucketName)
                     .key(masterPlaylistKey)
                     .build());
             log.info("Movie {} is already encoded in S3! Updating Content Service directly.", movieId);
             notifyContentService(movieId, masterPlaylistKey);
+            lastEncodingStage = "Ready (Cached)";
+            lastEncodingError = "None";
             activeJobs.remove(movieId);
             return;
         } catch (Exception notFound) {
@@ -90,10 +102,12 @@ public class EncodingService {
 
         try {
             // Create temp directories
+            lastEncodingStage = "Creating directories";
             Files.createDirectories(Paths.get(jobDir));
             Files.createDirectories(Paths.get(jobDir + "/encoded"));
 
             // Step 1: Download raw video from S3
+            lastEncodingStage = "Downloading raw video from S3";
             String localVideoPath = jobDir + "/raw_video.mp4";
             downloadFromS3(event.getVideoKey(), localVideoPath);
             log.info("Raw video downloaded to: {}", localVideoPath);
@@ -104,24 +118,31 @@ public class EncodingService {
                 int bitrate = quality[1];
                 int height = quality[2];
 
+                lastEncodingStage = "Encoding " + height + "p HLS";
                 String qualityDir = jobDir + "/encoded/" + height + "p";
                 Files.createDirectories(Paths.get(qualityDir));
 
-                encodeToHLS(localVideoPath, qualityDir, width, height, bitrate);
+                encodeToHLS(localVideoPath, qualityDir, width, height, bitrate, movieId);
                 log.info("Encoded {}p successfully for movie: {}", height, movieId);
             }
 
             // Step 4: Generate master playlist
+            lastEncodingStage = "Generating master playlist";
             String masterPlaylistPath = jobDir + "/encoded/master.m3u8";
             generateMasterPlaylist(masterPlaylistPath);
             log.info("Master playlist generated for movie: {}", movieId);
 
             // Step 5: Upload all encoded files to S3
+            lastEncodingStage = "Uploading HLS files to S3";
             uploadEncodedFilesToS3(jobDir + "/encoded", encodedPrefix);
             log.info("All encoded files uploaded to S3 for movie: {}", movieId);
 
             // Step 6: Notify Content Service directly (guaranteed state update)
+            lastEncodingStage = "Notifying Content Service";
             notifyContentService(movieId, masterPlaylistKey);
+
+            lastEncodingStage = "Ready";
+            lastEncodingError = "None";
 
             // Step 7: Publish VideoEncodedEvent to Kafka (event-driven broadcast)
             try {
@@ -140,7 +161,8 @@ public class EncodingService {
             }
 
         } catch (Exception e) {
-            log.error("Encoding failed for movie: {} — {}", movieId, e.getMessage(), e);
+            lastEncodingError = e.getClass().getName() + ": " + e.getMessage();
+            log.error("Encoding failed for movie: {} at stage: {} — {}", movieId, lastEncodingStage, e.getMessage(), e);
 
             try {
                 VideoEncodedEvent failureEvent = new VideoEncodedEvent(
@@ -161,7 +183,7 @@ public class EncodingService {
 
     private void notifyContentService(String movieId, String masterPlaylistKey) {
         try {
-            String encodedKey = java.net.URLEncoder.encode(masterPlaylistKey, java.nio.charset.StandardCharsets.UTF_8);
+            String encodedKey = java.net.URLEncoder.encode(masterPlaylistKey, StandardCharsets.UTF_8);
             String url = contentServiceUrl + "/api/v1/movies/" + movieId + "/status?status=READY&hlsUrl=" + encodedKey;
             java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
@@ -223,10 +245,11 @@ public class EncodingService {
     }
 
     /**
-     * Encode video to HLS format using FFmpeg.
+     * Encode video to HLS format using FFmpeg with ultrafast/veryfast presets
+     * and full stream draining to prevent pipe deadlock.
      */
     private void encodeToHLS(String inputPath, String outputDir,
-                             int width, int height, int bitrate) throws IOException, InterruptedException {
+                             int width, int height, int bitrate, String movieId) throws IOException, InterruptedException {
 
         String playlistPath = outputDir + "/playlist.m3u8";
         String segmentPattern = outputDir + "/segment_%03d.ts";
@@ -237,6 +260,7 @@ public class EncodingService {
                 "-i", inputPath,
                 "-vf", "scale=" + width + ":" + height + ",format=yuv420p",
                 "-c:v", "libx264",
+                "-preset", "veryfast",
                 "-b:v", bitrate + "k",
                 "-c:a", "aac",
                 "-b:a", "128k",
@@ -249,12 +273,18 @@ public class EncodingService {
 
         ProcessBuilder processBuilder = new ProcessBuilder(command);
         processBuilder.redirectErrorStream(true);
-        processBuilder.inheritIO();
         Process process = processBuilder.start();
+
+        // Read all output to prevent OS pipe buffer deadlock
+        String ffmpegOutput;
+        try (InputStream is = process.getInputStream()) {
+            ffmpegOutput = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
 
         int exitCode = process.waitFor();
         if (exitCode != 0) {
-            throw new RuntimeException("FFmpeg encoding failed with exit code: " + exitCode);
+            log.error("FFmpeg failed for movie {} with exit code {}. Log: {}", movieId, exitCode, ffmpegOutput);
+            throw new RuntimeException("FFmpeg failed (exit code " + exitCode + "): " + ffmpegOutput);
         }
     }
 

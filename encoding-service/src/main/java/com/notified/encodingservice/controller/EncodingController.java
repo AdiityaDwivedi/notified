@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 @RestController
@@ -19,8 +20,13 @@ public class EncodingController {
     private final EncodingService encodingService;
 
     @GetMapping("/{movieId}")
-    public ResponseEntity<String> checkStatus(@PathVariable String movieId) {
-        return ResponseEntity.ok("Encoding worker is online and listening for movie: " + movieId);
+    public ResponseEntity<Map<String, Object>> checkStatus(@PathVariable String movieId) {
+        return ResponseEntity.ok(Map.of(
+                "movieId", movieId,
+                "lastProcessedMovie", EncodingService.lastProcessedMovie,
+                "currentStage", EncodingService.lastEncodingStage,
+                "lastError", EncodingService.lastEncodingError
+        ));
     }
 
     @PostMapping("/{movieId}")
