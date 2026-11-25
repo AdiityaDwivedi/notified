@@ -2335,9 +2335,21 @@
             // Real-time Pipeline Tracker
             const startPipelineTracker = (id) => {
                 let pollCount = 0;
+                let directTriggerSent = false;
                 const interval = setInterval(async () => {
                     pollCount++;
                     try {
+                        // After 2 polls (~3s), ensure encoding service receives a direct REST trigger as fallback
+                        if (!directTriggerSent && pollCount >= 2) {
+                            directTriggerSent = true;
+                            fetch(`${API.encoding}/api/v1/encode/${id}`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ movieId: id, videoKey: `raw/${id}/` })
+                            }).then(r => console.log('Direct encoding trigger status:', r.status))
+                              .catch(err => console.warn('Direct encoding trigger note:', err));
+                        }
+
                         // Check if active in Streaming Service / Redis (:8084)
                         const streamRes = await fetch(`${API.streaming}/api/v1/stream/${id}`);
                         if (streamRes.ok) {

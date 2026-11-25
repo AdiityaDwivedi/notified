@@ -62,6 +62,8 @@ services:
         sync: false
       - key: KAFKA_SASL_JAAS_CONFIG
         sync: false
+      - key: ENCODING_SERVICE_URL
+        value: https://notified-encoding-service.onrender.com
 
   # ─────────────────────────────────────────
   # 3. Encoding Service (FFmpeg Transcoder)
@@ -96,6 +98,8 @@ services:
         value: ffmpeg
       - key: ENCODING_TEMP_DIR
         value: /tmp/encoding
+      - key: CONTENT_SERVICE_URL
+        value: https://notified-content-service.onrender.com
 
   # ─────────────────────────────────────────
   # 4. Streaming Service (HMAC Signer & Cache)

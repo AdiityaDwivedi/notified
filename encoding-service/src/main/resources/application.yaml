@@ -43,6 +43,10 @@ ffmpeg:
 encoding:
   temp-dir: ${ENCODING_TEMP_DIR:/tmp/encoding}
 
+content:
+  service:
+    url: ${CONTENT_SERVICE_URL:https://notified-content-service.onrender.com}
+
 management:
   endpoints:
     web:

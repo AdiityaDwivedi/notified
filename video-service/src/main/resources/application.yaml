@@ -25,6 +25,10 @@ aws:
   s3:
     bucket-name: ${AWS_BUCKET_NAME:notified-streaming-videos-559272000110-ap-southeast-2-an}
 
+encoding:
+  service:
+    url: ${ENCODING_SERVICE_URL:https://notified-encoding-service.onrender.com}
+
 management:
   endpoints:
     web:

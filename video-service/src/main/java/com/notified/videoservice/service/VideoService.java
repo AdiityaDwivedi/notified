@@ -24,6 +24,9 @@ public class VideoService {
     @Value("${aws.s3.bucket-name}")
     private String bucketName;
 
+    @Value("${encoding.service.url:https://notified-encoding-service.onrender.com}")
+    private String encodingServiceUrl;
+
     private static final String VIDEO_UPLOADED_TOPIC = "video.uploaded";
 
 
@@ -63,34 +66,30 @@ public class VideoService {
             log.warn("Could not dispatch Kafka event for movie {}: {}", movieId, e.getMessage());
         }
 
+        // Direct REST fallback to Encoding Service
+        triggerDirectEncoding(event);
+
         return videoKey;
     }
 
+    private void triggerDirectEncoding(VideoUploadedEvent event) {
+        try {
+            String url = encodingServiceUrl + "/api/v1/encode/" + event.getMovieId();
+            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+            String jsonPayload = String.format(
+                    "{\"movieId\":\"%s\",\"videoKey\":\"%s\",\"bucketName\":\"%s\",\"originalFileName\":\"%s\",\"fileSizeBytes\":%d}",
+                    event.getMovieId(), event.getVideoKey(), event.getBucketName(), event.getOriginalFileName(), event.getFileSizeBytes()
+            );
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create(url))
+                    .header("Content-Type", "application/json")
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(jsonPayload))
+                    .timeout(java.time.Duration.ofSeconds(8))
+                    .build();
+            client.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.discarding());
+            log.info("Dispatched direct REST encoding request for movie {} to {}", event.getMovieId(), url);
+        } catch (Exception e) {
+            log.warn("Direct REST encoding trigger skipped/failed: {}", e.getMessage());
+        }
+    }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

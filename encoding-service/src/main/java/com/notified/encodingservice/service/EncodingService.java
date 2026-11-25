@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.File;
@@ -19,6 +20,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
@@ -34,13 +37,18 @@ public class EncodingService {
     @Value("${ffmpeg.path}")
     private String ffmpegPath;
 
-    @Value("${encoding.temp-dir}")
+    @Value("${encoding.temp-dir:/tmp/encoding}")
     private String tempDir;
+
+    @Value("${content.service.url:https://notified-content-service.onrender.com}")
+    private String contentServiceUrl;
 
     private static final String VIDEO_ENCODED_TOPIC = "video.encoded";
 
-    // Video qualities to encode
-    // Format: resolution, bitrate, height
+    // Track in-progress jobs to avoid running redundant duplicate transcode processes
+    private final Set<String> activeJobs = ConcurrentHashMap.newKeySet();
+
+    // Video qualities to encode: resolution, bitrate, height
     private static final List<int[]> VIDEO_QUALITIES = Arrays.asList(
             new int[]{1920, 5000, 1080},  // 1080p — 5000k bitrate
             new int[]{1280, 2800, 720},   // 720p  — 2800k bitrate
@@ -50,20 +58,35 @@ public class EncodingService {
 
     /**
      * Main encoding pipeline.
-     *
-     * Steps:
-     * 1. Download raw video from S3
-     * 2. Encode to multiple qualities using FFmpeg
-     * 3. Generate HLS playlist (.m3u8) for each quality
-     * 4. Create master playlist
-     * 5. Upload all encoded files back to S3
-     * 6. Publish VideoEncodedEvent to Kafka
      */
     public void encodeVideo(VideoUploadedEvent event) {
-        log.info("Starting encoding pipeline for movie: {}", event.getMovieId());
+        String movieId = event.getMovieId();
+        log.info("Starting encoding pipeline request for movie: {}", movieId);
 
-        // Create temp directory for this encoding job
-        String jobDir = tempDir + "/" + event.getMovieId();
+        // Deduplicate simultaneous requests
+        if (!activeJobs.add(movieId)) {
+            log.info("Encoding job already running for movie: {}, skipping duplicate trigger", movieId);
+            return;
+        }
+
+        String encodedPrefix = "encoded/" + movieId + "/";
+        String masterPlaylistKey = encodedPrefix + "master.m3u8";
+
+        // Fast-path: Check if already encoded in S3
+        try {
+            s3Client.headObject(HeadObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(masterPlaylistKey)
+                    .build());
+            log.info("Movie {} is already encoded in S3! Updating Content Service directly.", movieId);
+            notifyContentService(movieId, masterPlaylistKey);
+            activeJobs.remove(movieId);
+            return;
+        } catch (Exception notFound) {
+            // Needs transcode
+        }
+
+        String jobDir = tempDir + "/" + movieId;
 
         try {
             // Create temp directories
@@ -85,71 +108,122 @@ public class EncodingService {
                 Files.createDirectories(Paths.get(qualityDir));
 
                 encodeToHLS(localVideoPath, qualityDir, width, height, bitrate);
-                log.info("Encoded {}p successfully", height);
+                log.info("Encoded {}p successfully for movie: {}", height, movieId);
             }
 
             // Step 4: Generate master playlist
             String masterPlaylistPath = jobDir + "/encoded/master.m3u8";
             generateMasterPlaylist(masterPlaylistPath);
-            log.info("Master playlist generated");
+            log.info("Master playlist generated for movie: {}", movieId);
 
             // Step 5: Upload all encoded files to S3
-            String encodedPrefix = "encoded/" + event.getMovieId() + "/";
             uploadEncodedFilesToS3(jobDir + "/encoded", encodedPrefix);
-            log.info("All encoded files uploaded to S3");
+            log.info("All encoded files uploaded to S3 for movie: {}", movieId);
 
-            // Step 6: Publish VideoEncodedEvent
-            String masterPlaylistKey = encodedPrefix + "master.m3u8";
-            String hlsUrl = "https://" + bucketName + ".s3.amazonaws.com/" + masterPlaylistKey;
+            // Step 6: Notify Content Service directly (guaranteed state update)
+            notifyContentService(movieId, masterPlaylistKey);
 
-            VideoEncodedEvent encodedEvent = new VideoEncodedEvent(
-                    event.getMovieId(),
-                    hlsUrl,
-                    masterPlaylistKey,
-                    true,
-                    null
-            );
-
-            kafkaTemplate.send(VIDEO_ENCODED_TOPIC, event.getMovieId(), encodedEvent);
-            log.info("VideoEncodedEvent published for movie: {}", event.getMovieId());
+            // Step 7: Publish VideoEncodedEvent to Kafka (event-driven broadcast)
+            try {
+                String hlsUrl = "https://" + bucketName + ".s3.amazonaws.com/" + masterPlaylistKey;
+                VideoEncodedEvent encodedEvent = new VideoEncodedEvent(
+                        movieId,
+                        hlsUrl,
+                        masterPlaylistKey,
+                        true,
+                        null
+                );
+                kafkaTemplate.send(VIDEO_ENCODED_TOPIC, movieId, encodedEvent);
+                log.info("VideoEncodedEvent published to Kafka for movie: {}", movieId);
+            } catch (Exception ke) {
+                log.warn("Kafka event publish skipped/failed for movie {}: {}", movieId, ke.getMessage());
+            }
 
         } catch (Exception e) {
-            log.error("Encoding failed for movie: {} — {}", event.getMovieId(), e.getMessage());
+            log.error("Encoding failed for movie: {} — {}", movieId, e.getMessage(), e);
 
-            // Publish failure event
-            VideoEncodedEvent failureEvent = new VideoEncodedEvent(
-                    event.getMovieId(),
-                    null,
-                    null,
-                    false,
-                    e.getMessage()
-            );
-            kafkaTemplate.send(VIDEO_ENCODED_TOPIC, event.getMovieId(), failureEvent);
+            try {
+                VideoEncodedEvent failureEvent = new VideoEncodedEvent(
+                        movieId,
+                        null,
+                        null,
+                        false,
+                        e.getMessage()
+                );
+                kafkaTemplate.send(VIDEO_ENCODED_TOPIC, movieId, failureEvent);
+            } catch (Exception ignore) {}
 
         } finally {
-            // Cleanup temp files
+            activeJobs.remove(movieId);
             cleanupTempFiles(jobDir);
         }
     }
 
+    private void notifyContentService(String movieId, String masterPlaylistKey) {
+        try {
+            String encodedKey = java.net.URLEncoder.encode(masterPlaylistKey, java.nio.charset.StandardCharsets.UTF_8);
+            String url = contentServiceUrl + "/api/v1/movies/" + movieId + "/status?status=READY&hlsUrl=" + encodedKey;
+            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create(url))
+                    .PUT(java.net.http.HttpRequest.BodyPublishers.noBody())
+                    .timeout(java.time.Duration.ofSeconds(10))
+                    .build();
+            client.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.discarding());
+            log.info("Dispatched status update to Content Service for movie {}: READY", movieId);
+        } catch (Exception e) {
+            log.warn("Could not notify Content Service directly: {}", e.getMessage());
+        }
+    }
+
     /**
-     * Download file from S3 to local path.
+     * Download file from S3 to local path with resilient fallback lookup.
      */
     private void downloadFromS3(String s3Key, String localPath) {
-        GetObjectRequest getObjectRequest = GetObjectRequest.builder()
-                .bucket(bucketName)
-                .key(s3Key)
-                .build();
+        String actualKey = s3Key;
+        try {
+            if (s3Key.endsWith("/")) {
+                actualKey = findFirstKeyWithPrefix(s3Key);
+            }
+            GetObjectRequest getObjectRequest = GetObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(actualKey)
+                    .build();
 
-        s3Client.getObject(getObjectRequest, Paths.get(localPath));
+            s3Client.getObject(getObjectRequest, Paths.get(localPath));
+        } catch (Exception ex) {
+            log.warn("Direct S3 download failed for key {}, attempting prefix lookup: {}", actualKey, ex.getMessage());
+            String prefix = s3Key.contains("/") ? s3Key.substring(0, s3Key.lastIndexOf("/") + 1) : s3Key;
+            String fallbackKey = findFirstKeyWithPrefix(prefix);
+            if (fallbackKey != null && !fallbackKey.equals(actualKey)) {
+                log.info("Found fallback S3 key: {}", fallbackKey);
+                GetObjectRequest fallbackReq = GetObjectRequest.builder()
+                        .bucket(bucketName)
+                        .key(fallbackKey)
+                        .build();
+                s3Client.getObject(fallbackReq, Paths.get(localPath));
+            } else {
+                throw new RuntimeException("Could not find or download raw video from S3 for key: " + s3Key, ex);
+            }
+        }
+    }
+
+    private String findFirstKeyWithPrefix(String prefix) {
+        var listRes = s3Client.listObjectsV2(software.amazon.awssdk.services.s3.model.ListObjectsV2Request.builder()
+                .bucket(bucketName)
+                .prefix(prefix)
+                .maxKeys(10)
+                .build());
+        for (var obj : listRes.contents()) {
+            if (!obj.key().endsWith("/")) {
+                return obj.key();
+            }
+        }
+        return listRes.contents().isEmpty() ? prefix : listRes.contents().get(0).key();
     }
 
     /**
      * Encode video to HLS format using FFmpeg.
-     *
-     * FFmpeg command creates:
-     * - Multiple .ts segment files (10 seconds each)
-     * - A .m3u8 playlist file for this quality
      */
     private void encodeToHLS(String inputPath, String outputDir,
                              int width, int height, int bitrate) throws IOException, InterruptedException {
@@ -157,20 +231,20 @@ public class EncodingService {
         String playlistPath = outputDir + "/playlist.m3u8";
         String segmentPattern = outputDir + "/segment_%03d.ts";
 
-        // FFmpeg command for HLS encoding
         List<String> command = Arrays.asList(
                 ffmpegPath,
-                "-i", inputPath,                          // Input file
-                "-vf", "scale=" + width + ":" + height,  // Scale to resolution
-                "-c:v", "libx264",                        // Video codec
-                "-b:v", bitrate + "k",                    // Video bitrate
-                "-c:a", "aac",                            // Audio codec
-                "-b:a", "128k",                           // Audio bitrate
-                "-hls_time", "10",                        // 10 second segments
-                "-hls_list_size", "0",                    // Keep all segments
-                "-hls_segment_filename", segmentPattern,  // Segment naming
-                "-f", "hls",                              // Output format HLS
-                playlistPath                              // Output playlist
+                "-y",
+                "-i", inputPath,
+                "-vf", "scale=" + width + ":" + height + ",format=yuv420p",
+                "-c:v", "libx264",
+                "-b:v", bitrate + "k",
+                "-c:a", "aac",
+                "-b:a", "128k",
+                "-hls_time", "6",
+                "-hls_list_size", "0",
+                "-hls_segment_filename", segmentPattern,
+                "-f", "hls",
+                playlistPath
         );
 
         ProcessBuilder processBuilder = new ProcessBuilder(command);
@@ -185,15 +259,13 @@ public class EncodingService {
     }
 
     /**
-     * Generate master HLS playlist that references all quality playlists.
-     * This is the file the video player downloads first.
+     * Generate master HLS playlist referencing all quality playlists.
      */
     private void generateMasterPlaylist(String masterPlaylistPath) throws IOException {
         StringBuilder master = new StringBuilder();
         master.append("#EXTM3U\n");
         master.append("#EXT-X-VERSION:3\n\n");
 
-        // Add each quality to master playlist
         int[][] qualities = {{5000, 1920, 1080}, {2800, 1280, 720},
                 {1400, 854, 480}, {800, 640, 360}};
 
