@@ -38,6 +38,42 @@ public class StreamingService {
     private static final String STREAMING_URL_CACHE_PREFIX = "streaming:url:";
     private static final String MASTER_PLAYLIST_KEY_PREFIX = "streaming:playlist:";
 
+    private String getPlaylistKey(String movieId) {
+        String playlistKey = null;
+        try {
+            if (redisTemplate != null) {
+                playlistKey = redisTemplate.opsForValue().get(MASTER_PLAYLIST_KEY_PREFIX + movieId);
+            }
+        } catch (Exception e) {
+            log.warn("Redis lookup failed for movie {}: {}", movieId, e.getMessage());
+        }
+
+        if (playlistKey != null) {
+            return playlistKey;
+        }
+
+        // Cache-aside fallback: check if master.m3u8 exists in S3 directly
+        String fallbackKey = "encoded/" + movieId + "/master.m3u8";
+        try {
+            s3Client.headObject(software.amazon.awssdk.services.s3.model.HeadObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(fallbackKey)
+                    .build());
+            log.info("Found master playlist in S3 for movie {}. Backfilling Redis cache.", movieId);
+            try {
+                if (redisTemplate != null) {
+                    redisTemplate.opsForValue().set(MASTER_PLAYLIST_KEY_PREFIX + movieId, fallbackKey, 24, TimeUnit.HOURS);
+                }
+            } catch (Exception re) {
+                log.warn("Could not cache to Redis: {}", re.getMessage());
+            }
+            return fallbackKey;
+        } catch (Exception s3Ex) {
+            log.warn("Master playlist not found in S3 for movie {}: {}", movieId, fallbackKey);
+            throw new RuntimeException("Movie not ready for streaming: " + movieId);
+        }
+    }
+
     /**
      * Get streaming URL for a movie.
      * Serves master.m3u8 through streaming-service so variant playlists
@@ -46,15 +82,9 @@ public class StreamingService {
     public StreamingResponse getStreamingUrl(String movieId) {
         log.info("Getting streaming URL for movie: {}", movieId);
 
-        // Verify master playlist key exists in Redis
-        String playlistKey = redisTemplate.opsForValue()
-                .get(MASTER_PLAYLIST_KEY_PREFIX + movieId);
+        getPlaylistKey(movieId);
 
-        if (playlistKey == null) {
-            throw new RuntimeException("Movie not ready for streaming: " + movieId);
-        }
-
-        String masterUrl = "http://localhost:8084/api/v1/stream/" + movieId + "/master.m3u8";
+        String masterUrl = "/api/v1/stream/" + movieId + "/master.m3u8";
 
         return new StreamingResponse(
                 movieId,
@@ -71,12 +101,7 @@ public class StreamingService {
     public String getMasterPlaylist(String movieId) {
         log.info("Generating master.m3u8 for movie: {}", movieId);
 
-        String playlistKey = redisTemplate.opsForValue()
-                .get(MASTER_PLAYLIST_KEY_PREFIX + movieId);
-
-        if (playlistKey == null) {
-            throw new RuntimeException("Movie not ready for streaming: " + movieId);
-        }
+        String playlistKey = getPlaylistKey(movieId);
 
         String basePath = playlistKey.substring(0, playlistKey.lastIndexOf("/") + 1);
         String s3Master = readFromS3(playlistKey);
@@ -88,9 +113,7 @@ public class StreamingService {
                 sb.append(line).append("\n");
             } else {
                 String variantKey = basePath + trimmed;
-                sb.append("http://localhost:8084/api/v1/stream/")
-                  .append(movieId)
-                  .append("/playlist?path=")
+                sb.append("playlist?path=")
                   .append(variantKey)
                   .append("\n");
             }

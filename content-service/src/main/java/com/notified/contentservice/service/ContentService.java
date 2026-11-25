@@ -23,7 +23,10 @@ public class ContentService {
     public MovieResponse addMovie(MovieRequest request) {
         log.info("Adding new movie: {}", request.getTitle());
 
-        Movie movie= new Movie();
+        Movie movie = new Movie();
+        if (request.getId() != null && !request.getId().isEmpty()) {
+            movie.setId(request.getId());
+        }
         movie.setTitle(request.getTitle());
         movie.setDescription(request.getDescription());
         movie.setGenre(request.getGenre());
@@ -33,7 +36,9 @@ public class ContentService {
         movie.setRating(request.getRating());
         movie.setThumbnailUrl(request.getThumbnailUrl());
         movie.setDurationMinutes(request.getDurationMinutes());
-        movie.setVideoStatus(VideoStatus.PENDING);
+        movie.setVideoKey(request.getVideoKey());
+        movie.setHlsUrl(request.getHlsUrl());
+        movie.setVideoStatus(request.getVideoStatus() != null ? request.getVideoStatus() : (request.getHlsUrl() != null ? VideoStatus.READY : VideoStatus.PENDING));
 
         Movie savedMovie = movieRepository.save(movie);
         log.info("Movie added with ID: {}", savedMovie.getId());

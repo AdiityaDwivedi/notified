@@ -15,6 +15,11 @@ public class MovieRequest {
     @NotBlank(message = "Title is required")
     private String title;
 
+    private String id;
+    private com.notified.contentservice.model.VideoStatus videoStatus;
+    private String hlsUrl;
+    private String videoKey;
+
     private String description;
 
     @NotNull(message = "Genre is required")

@@ -54,6 +54,21 @@ public class ContentController {
         return ResponseEntity.ok(contentService.searchMovies(title));
     }
 
+    //update movie status / HLS URL
+    @PutMapping("/{movieId}/status")
+    public ResponseEntity<MovieResponse> updateMovieStatus(
+            @PathVariable String movieId,
+            @RequestParam(required = false) com.notified.contentservice.model.VideoStatus status,
+            @RequestParam(required = false) String hlsUrl) {
+        log.info("REST request to update status for movie {}: status={}, hlsUrl={}", movieId, status, hlsUrl);
+        if (hlsUrl != null && !hlsUrl.isEmpty()) {
+            contentService.updateHlsUrl(movieId, hlsUrl);
+        } else if (status != null) {
+            contentService.updateVideoStatus(movieId, status);
+        }
+        return ResponseEntity.ok(contentService.getMoviesById(movieId));
+    }
+
     //delete movie by id
     @DeleteMapping("/{movieId}")
     public ResponseEntity<Void> deleteMovie(@PathVariable String movieId) {
