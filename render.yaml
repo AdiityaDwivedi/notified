@@ -52,16 +52,18 @@ services:
         sync: false
 
   # ─────────────────────────────────────────
-  # 3. Encoding Service (FFmpeg Worker)
+  # 3. Encoding Service (FFmpeg Transcoder)
   # ─────────────────────────────────────────
-  - type: worker
+  - type: web
     name: notified-encoding-service
     runtime: docker
     dockerfilePath: encoding-service/Dockerfile
     dockerContext: encoding-service
-    plan: standard # Recommended for CPU-intensive FFmpeg transcoding
+    plan: free
     region: oregon
     envVars:
+      - key: PORT
+        value: 8083
       - key: AWS_ACCESS_KEY
         sync: false
       - key: AWS_SECRET_KEY
