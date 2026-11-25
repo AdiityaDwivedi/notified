@@ -1865,7 +1865,9 @@
                     })
                     .then(streamData => {
                         setTelemetry(prev => ({ ...prev, tokenExpiry: `${streamData.expiresInMinutes || 60} min` }));
-                        initPlayer(streamData.streamingUrl);
+                        const rawUrl = streamData.streamingUrl || `/api/v1/stream/${movieId}/master.m3u8`;
+                        const fullMasterUrl = rawUrl.startsWith('http') ? rawUrl : `${API.streaming}${rawUrl}`;
+                        initPlayer(fullMasterUrl);
                     })
                     .catch(err => {
                         setErrorMsg(err.message);
