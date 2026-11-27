@@ -20,10 +20,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @Service
 @RequiredArgsConstructor
@@ -57,10 +61,10 @@ public class EncodingService {
 
     // Video qualities to encode: resolution, bitrate, height
     private static final List<int[]> VIDEO_QUALITIES = Arrays.asList(
-            new int[]{1920, 5000, 1080},  // 1080p — 5000k bitrate
-            new int[]{1280, 2800, 720},   // 720p  — 2800k bitrate
-            new int[]{854,  1400, 480},   // 480p  — 1400k bitrate
-            new int[]{640,  800,  360}    // 360p  — 800k bitrate
+            new int[]{1920, 4000, 1080},  // 1080p — 4000k bitrate
+            new int[]{1280, 2200, 720},   // 720p  — 2200k bitrate
+            new int[]{854,  1000, 480},   // 480p  — 1000k bitrate
+            new int[]{640,  600,  360}    // 360p  — 600k bitrate
     );
 
     /**
@@ -260,7 +264,10 @@ public class EncodingService {
                 "-i", inputPath,
                 "-vf", "scale=" + width + ":" + height + ",format=yuv420p",
                 "-c:v", "libx264",
-                "-preset", "veryfast",
+                "-preset", "ultrafast",
+                "-tune", "zerolatency",
+                "-threads", "2",
+                "-sn",
                 "-b:v", bitrate + "k",
                 "-c:a", "aac",
                 "-b:a", "128k",
@@ -315,24 +322,19 @@ public class EncodingService {
     }
 
     /**
-     * Upload all encoded files from local directory to S3.
+     * Upload all encoded files from local directory to S3 concurrently in parallel.
      */
     private void uploadEncodedFilesToS3(String localDir, String s3Prefix) throws IOException {
         File directory = new File(localDir);
-        uploadDirectoryToS3(directory, localDir, s3Prefix);
-    }
+        List<File> allFiles = new ArrayList<>();
+        collectFiles(directory, allFiles);
 
-    private void uploadDirectoryToS3(File dir, String baseDir, String s3Prefix) throws IOException {
-        File[] files = dir.listFiles();
-        if (files == null) {
-            return;
-        }
-        for (File file : files) {
-            if (file.isDirectory()) {
-                uploadDirectoryToS3(file, baseDir, s3Prefix);
-            } else {
+        ExecutorService uploadExecutor = Executors.newFixedThreadPool(5);
+        try {
+            List<CompletableFuture<Void>> futures = new ArrayList<>();
+            for (File file : allFiles) {
                 String relativePath = file.getAbsolutePath()
-                        .substring(baseDir.length() + 1)
+                        .substring(localDir.length() + 1)
                         .replace("\\", "/");
 
                 String s3Key = s3Prefix + relativePath;
@@ -341,16 +343,33 @@ public class EncodingService {
                         ? "application/x-mpegURL"
                         : "video/MP2T";
 
-                PutObjectRequest putRequest = PutObjectRequest.builder()
-                        .bucket(bucketName)
-                        .key(s3Key)
-                        .contentType(contentType)
-                        .build();
+                futures.add(CompletableFuture.runAsync(() -> {
+                    PutObjectRequest putRequest = PutObjectRequest.builder()
+                            .bucket(bucketName)
+                            .key(s3Key)
+                            .contentType(contentType)
+                            .build();
 
-                s3Client.putObject(putRequest,
-                        RequestBody.fromFile(file));
+                    s3Client.putObject(putRequest, RequestBody.fromFile(file));
+                    log.debug("Uploaded: {}", s3Key);
+                }, uploadExecutor));
+            }
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        } finally {
+            uploadExecutor.shutdown();
+        }
+    }
 
-                log.debug("Uploaded: {}", s3Key);
+    private void collectFiles(File dir, List<File> result) {
+        File[] files = dir.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
+            if (file.isDirectory()) {
+                collectFiles(file, result);
+            } else {
+                result.add(file);
             }
         }
     }

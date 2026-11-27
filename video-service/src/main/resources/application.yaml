@@ -1,14 +1,19 @@
 spring:
+  main:
+    lazy-initialization: true
   application:
     name: video-service
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     properties:
       security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
-      max.block.ms: 4000
+      max.block.ms: 2000
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        max.block.ms: 2000
+        request.timeout.ms: 2000
   servlet:
     multipart:
       max-file-size: 2GB

@@ -1,4 +1,6 @@
 spring:
+  main:
+    lazy-initialization: true
   application:
     name: content-service
   datasource:
@@ -6,10 +8,16 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME:${MYSQL_USER:root}}
     password: ${SPRING_DATASOURCE_PASSWORD:${MYSQL_PASSWORD:Root@123}}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 3
+      minimum-idle: 1
+      connection-timeout: 10000
+      idle-timeout: 30000
+      max-lifetime: 60000
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
@@ -18,22 +26,22 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     properties:
       security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      max.block.ms: 2000
+    listener:
+      auto-startup: ${KAFKA_LISTENER_AUTO_STARTUP:false}
     consumer:
       group-id: content-service-group
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
-        spring:
-          json:
-            trusted:
-              packages: "*"
-            use:
-              type:
-                headers: false
-            value:
-              default:
-                type: java.util.HashMap
+        spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: java.util.HashMap
+        default.api.timeout.ms: 3000
+        request.timeout.ms: 2000
+        reconnect.backoff.ms: 5000
+        reconnect.backoff.max.ms: 20000
 
 server:
   port: ${PORT:8081}

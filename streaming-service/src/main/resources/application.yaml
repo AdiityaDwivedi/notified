@@ -1,4 +1,6 @@
 spring:
+  main:
+    lazy-initialization: true
   application:
     name: streaming-service
   data:
@@ -6,26 +8,27 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     properties:
       security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      max.block.ms: 2000
+    listener:
+      auto-startup: ${KAFKA_LISTENER_AUTO_STARTUP:false}
     consumer:
       group-id: streaming-service-group
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
-        spring:
-          json:
-            trusted:
-              packages: "*"
-            use:
-              type:
-                headers: false
-            value:
-              default:
-                type: com.notified.streamingservice.event.VideoEncodedEvent
+        spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: com.notified.streamingservice.event.VideoEncodedEvent
+        default.api.timeout.ms: 3000
+        request.timeout.ms: 2000
+        reconnect.backoff.ms: 5000
+        reconnect.backoff.max.ms: 20000
 
 server:
   port: ${PORT:8084}

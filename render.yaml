@@ -32,6 +32,8 @@ services:
         sync: false
       - key: KAFKA_SASL_JAAS_CONFIG
         sync: false
+      - key: KAFKA_LISTENER_AUTO_STARTUP
+        value: "false"
 
   # ─────────────────────────────────────────
   # 2. Video Ingestion Service (S3 Uploader)
@@ -62,6 +64,8 @@ services:
         sync: false
       - key: KAFKA_SASL_JAAS_CONFIG
         sync: false
+      - key: KAFKA_LISTENER_AUTO_STARTUP
+        value: "false"
       - key: ENCODING_SERVICE_URL
         value: https://notified-encoding-service.onrender.com
 
@@ -94,6 +98,8 @@ services:
         sync: false
       - key: KAFKA_SASL_JAAS_CONFIG
         sync: false
+      - key: KAFKA_LISTENER_AUTO_STARTUP
+        value: "false"
       - key: FFMPEG_PATH
         value: ffmpeg
       - key: ENCODING_TEMP_DIR
@@ -136,6 +142,8 @@ services:
         sync: false
       - key: KAFKA_SASL_JAAS_CONFIG
         sync: false
+      - key: KAFKA_LISTENER_AUTO_STARTUP
+        value: "false"
 
   # ─────────────────────────────────────────
   # 5. Web Static Application (Frontend)
