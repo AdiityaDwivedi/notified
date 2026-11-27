@@ -43,6 +43,9 @@ aws:
     presigned-url-expiry: 60
 
 management:
+  health:
+    redis:
+      enabled: false
   endpoints:
     web:
       cors:
