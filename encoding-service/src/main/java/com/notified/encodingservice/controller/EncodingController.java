@@ -32,16 +32,38 @@ public class EncodingController {
     @PostMapping("/{movieId}")
     public ResponseEntity<String> triggerEncoding(
             @PathVariable String movieId,
-            @RequestBody(required = false) VideoUploadedEvent event) {
+            @RequestBody(required = false) Map<String, Object> payload) {
 
-        log.info("Received direct REST encoding trigger for movie: {}", movieId);
+        log.info("Received direct REST encoding trigger for movie: {} payload: {}", movieId, payload);
 
-        VideoUploadedEvent targetEvent = (event != null && event.getVideoKey() != null) ? event : new VideoUploadedEvent(
+        String videoKey = "raw/" + movieId + "/";
+        String bucketName = null;
+        String originalFileName = "video.mp4";
+        long fileSizeBytes = 0L;
+
+        if (payload != null) {
+            if (payload.get("videoKey") != null && !String.valueOf(payload.get("videoKey")).isBlank()) {
+                videoKey = String.valueOf(payload.get("videoKey"));
+            }
+            if (payload.get("bucketName") != null) {
+                bucketName = String.valueOf(payload.get("bucketName"));
+            }
+            if (payload.get("originalFileName") != null) {
+                originalFileName = String.valueOf(payload.get("originalFileName"));
+            }
+            if (payload.get("fileSizeBytes") != null) {
+                try {
+                    fileSizeBytes = Long.parseLong(String.valueOf(payload.get("fileSizeBytes")));
+                } catch (Exception ignored) {}
+            }
+        }
+
+        VideoUploadedEvent targetEvent = new VideoUploadedEvent(
                 movieId,
-                "raw/" + movieId + "/",
-                null,
-                "video.mp4",
-                0L
+                videoKey,
+                bucketName,
+                originalFileName,
+                fileSizeBytes
         );
 
         // Run encoding in background thread so the HTTP trigger returns 202 immediately

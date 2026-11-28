@@ -2332,25 +2332,53 @@
                 }
             };
 
-            // Real-time Pipeline Tracker
+            // Real-time Pipeline Tracker with Live Encoding Observability
             const startPipelineTracker = (id) => {
                 let pollCount = 0;
                 let directTriggerSent = false;
                 const interval = setInterval(async () => {
                     pollCount++;
                     try {
-                        // After 2 polls (~3s), ensure encoding service receives a direct REST trigger as fallback
+                        // 1. Initial direct trigger to Encoding Service after 2s
                         if (!directTriggerSent && pollCount >= 2) {
                             directTriggerSent = true;
                             fetch(`${API.encoding}/api/v1/encode/${id}`, {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ movieId: id, videoKey: `raw/${id}/` })
+                                body: JSON.stringify({ movieId: id, videoKey: `raw/${id}/`, fileSizeBytes: 0 })
                             }).then(r => console.log('Direct encoding trigger status:', r.status))
                               .catch(err => console.warn('Direct encoding trigger note:', err));
                         }
 
-                        // Check if active in Streaming Service / Redis (:8084)
+                        // 2. Poll live FFmpeg stage from Encoding Worker (:8083)
+                        try {
+                            const encRes = await fetch(`${API.encoding}/api/v1/encode/${id}`);
+                            if (encRes.ok) {
+                                const encData = await encRes.json();
+                                if (encData.currentStage && encData.currentStage !== 'Idle') {
+                                    setPipelineStep(3);
+                                    if (encData.currentStage.startsWith('Encoding') || encData.currentStage.startsWith('Uploading')) {
+                                        setToast({ msg: `⚙️ ${encData.currentStage}...`, type: 'success' });
+                                    }
+                                    if (encData.currentStage === 'Ready' || encData.currentStage === 'Ready (Cached)') {
+                                        setPipelineStep(4);
+                                        clearInterval(interval);
+                                        setToast({ msg: '🎉 Transcoding Complete! Video is READY to stream!', type: 'success' });
+                                        onMovieCreated();
+                                        return;
+                                    }
+                                } else if (pollCount > 4 && (!encData.currentStage || encData.currentStage === 'Idle')) {
+                                    // Keep-alive trigger if encoding service woke up after initial call
+                                    fetch(`${API.encoding}/api/v1/encode/${id}`, {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ movieId: id, videoKey: `raw/${id}/`, fileSizeBytes: 0 })
+                                    }).catch(console.warn);
+                                }
+                            }
+                        } catch (e) {}
+
+                        // 3. Check if active in Streaming Service / Redis (:8084)
                         const streamRes = await fetch(`${API.streaming}/api/v1/stream/${id}`);
                         if (streamRes.ok) {
                             setPipelineStep(4); // 4. Ready!
@@ -2360,7 +2388,7 @@
                             return;
                         }
 
-                        // Check Content Service (:8081)
+                        // 4. Check Content Service (:8081)
                         const contentRes = await fetch(`${API.content}/api/v1/movies/${id}`);
                         if (contentRes.ok) {
                             const data = await contentRes.json();

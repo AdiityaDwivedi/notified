@@ -73,23 +73,44 @@ public class VideoService {
     }
 
     private void triggerDirectEncoding(VideoUploadedEvent event) {
-        try {
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
             String url = encodingServiceUrl + "/api/v1/encode/" + event.getMovieId();
-            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+            java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(java.time.Duration.ofSeconds(15))
+                    .build();
+
+            String safeFileName = event.getOriginalFileName() != null
+                    ? event.getOriginalFileName().replace("\"", "").replace("\\", "")
+                    : "video.mp4";
+
             String jsonPayload = String.format(
                     "{\"movieId\":\"%s\",\"videoKey\":\"%s\",\"bucketName\":\"%s\",\"originalFileName\":\"%s\",\"fileSizeBytes\":%d}",
-                    event.getMovieId(), event.getVideoKey(), event.getBucketName(), event.getOriginalFileName(), event.getFileSizeBytes()
+                    event.getMovieId(), event.getVideoKey(), event.getBucketName(), safeFileName, event.getFileSizeBytes()
             );
-            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create(url))
-                    .header("Content-Type", "application/json")
-                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(jsonPayload))
-                    .timeout(java.time.Duration.ofSeconds(8))
-                    .build();
-            client.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.discarding());
-            log.info("Dispatched direct REST encoding request for movie {} to {}", event.getMovieId(), url);
-        } catch (Exception e) {
-            log.warn("Direct REST encoding trigger skipped/failed: {}", e.getMessage());
-        }
+
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                try {
+                    log.info("Dispatching direct REST encoding request to {} (attempt {})", url, attempt);
+                    java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                            .uri(java.net.URI.create(url))
+                            .header("Content-Type", "application/json")
+                            .POST(java.net.http.HttpRequest.BodyPublishers.ofString(jsonPayload))
+                            .timeout(java.time.Duration.ofSeconds(35))
+                            .build();
+
+                    java.net.http.HttpResponse<String> response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+                    log.info("Encoding service response code for movie {}: {} body: {}", event.getMovieId(), response.statusCode(), response.body());
+                    if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                        return; // Successfully triggered!
+                    }
+                } catch (Exception e) {
+                    log.warn("Attempt {} to trigger encoding for movie {} failed: {}", attempt, event.getMovieId(), e.getMessage());
+                }
+
+                try {
+                    Thread.sleep(3000);
+                } catch (InterruptedException ignored) {}
+            }
+        });
     }
 }

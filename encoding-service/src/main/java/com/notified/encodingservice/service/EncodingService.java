@@ -235,17 +235,22 @@ public class EncodingService {
     }
 
     private String findFirstKeyWithPrefix(String prefix) {
-        var listRes = s3Client.listObjectsV2(software.amazon.awssdk.services.s3.model.ListObjectsV2Request.builder()
-                .bucket(bucketName)
-                .prefix(prefix)
-                .maxKeys(10)
-                .build());
-        for (var obj : listRes.contents()) {
-            if (!obj.key().endsWith("/")) {
-                return obj.key();
+        for (int attempt = 0; attempt < 3; attempt++) {
+            var listRes = s3Client.listObjectsV2(software.amazon.awssdk.services.s3.model.ListObjectsV2Request.builder()
+                    .bucket(bucketName)
+                    .prefix(prefix)
+                    .maxKeys(10)
+                    .build());
+            for (var obj : listRes.contents()) {
+                if (!obj.key().endsWith("/")) {
+                    return obj.key();
+                }
             }
+            try {
+                Thread.sleep(1200);
+            } catch (InterruptedException ignored) {}
         }
-        return listRes.contents().isEmpty() ? prefix : listRes.contents().get(0).key();
+        return prefix;
     }
 
     /**
