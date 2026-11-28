@@ -4,3 +4,6 @@
 .vscode/
 target/
 .vercel
+.env
+.env.*
+!.env.example
