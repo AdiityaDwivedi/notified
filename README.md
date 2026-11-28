@@ -11,6 +11,10 @@
 
 An event-driven distributed video streaming platform designed with **four decoupled Spring Boot microservices**, **Apache Kafka** event choreography, **AWS S3** binary storage, **local FFmpeg** multi-bitrate HLS segmentation, **Redis** cache-aside manifest serving, and an interactive **web client** (`index.html`) with adaptive HLS video playback.
 
+> 📺 **Watch the 1-Minute Project Demo Walkthrough**:  
+> [![NOTIFIED Demo Video](docs/demo-thumbnail.jpg)](https://youtu.be/6ZCKjQb8y2A)  
+> *Click the thumbnail above or [watch the demo on YouTube](https://youtu.be/6ZCKjQb8y2A) (1-Min Walkthrough: GitHub $\rightarrow$ Live Stream)*
+
 ---
 
 ## 📑 Table of Contents
@@ -295,14 +299,17 @@ To test the platform, open the web app, navigate to the **Studio & Upload** sect
 
 ## 🎥 Demo Video
 
-| Feature | Description |
-| :--- | :--- |
-| **Catalog & Search** | Real-time search and genre filtering with movie cards |
-| **1-Click Studio** | Automatic Movie ID generation, S3 upload, and Kafka tracking |
-| **Adaptive Playback** | Multi-bitrate HLS streaming with live buffer telemetry |
-| **Architecture Modal** | Live health inspection across all microservices |
+[![NOTIFIED Project Demo Walkthrough](docs/demo-thumbnail.jpg)](https://youtu.be/6ZCKjQb8y2A)
 
-*(Add a demo link or walkthrough screen recording here)*
+> 🚀 **[Click here to watch the full 1-Minute Notified Walkthrough on YouTube](https://youtu.be/6ZCKjQb8y2A)**
+
+| Feature Highlight | Demonstrated in Video |
+| :--- | :--- |
+| **Catalog & Dynamic Search** | Instant full-text search and genre filtering with interactive movie cards |
+| **1-Click Studio & Ingestion** | UUID Movie ID generation, direct-to-S3 chunked upload, and automatic pipeline triggers |
+| **FFmpeg HLS Transcoding** | Multi-bitrate HLS segmentation (1080p, 720p, 480p, 360p) with live stage telemetry |
+| **Dynamic HMAC Signer & Redis** | Sub-millisecond manifest resolution, presigned AWS tokens, and instant playback |
+| **Architecture Modal** | Live health status and connectivity across all 4 Spring Boot microservices |
 
 ---
 

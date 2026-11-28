@@ -1394,6 +1394,16 @@
                             >
                                 🚀 Studio & Upload
                             </button>
+                            <a 
+                                href="https://youtu.be/6ZCKjQb8y2A"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="nav-link-btn"
+                                style={{ textDecoration: 'none', color: 'var(--cyan)' }}
+                                title="Watch 1-Minute Project Demo Walkthrough"
+                            >
+                                ▶ Demo Video
+                            </a>
                         </nav>
 
                         {/* Right Tools: Architecture Modal & User */}
@@ -1676,6 +1686,15 @@
                                     <button className="btn btn-primary" onClick={() => onStream(featuredMovie.id)}>
                                         ▶ Stream Now
                                     </button>
+                                    <a 
+                                        href="https://youtu.be/6ZCKjQb8y2A"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="btn btn-secondary"
+                                        style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                                    >
+                                        ▶ Watch Demo (1-Min)
+                                    </a>
                                     <button className="btn btn-secondary" onClick={() => onToggleWatchlist(featuredMovie)}>
                                         {isHeroSaved ? '✓ In My List' : '+ Add to My List'}
                                     </button>
@@ -1711,6 +1730,69 @@
                                 </button>
                             ))}
                         </div>
+                    </div>
+
+                    {/* Demo Video Spotlight Card */}
+                    <div style={{
+                        background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(59, 130, 246, 0.05))',
+                        border: '1px solid rgba(14, 165, 233, 0.3)',
+                        borderRadius: 'var(--radius-lg)',
+                        padding: '1.25rem 1.5rem',
+                        marginBottom: '2rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '1.5rem',
+                        flexWrap: 'wrap'
+                    }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flex: 1, minWidth: '280px' }}>
+                            <a 
+                                href="https://youtu.be/6ZCKjQb8y2A" 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                style={{ position: 'relative', display: 'block', borderRadius: '8px', overflow: 'hidden', flexShrink: 0, width: '160px', height: '90px', boxShadow: '0 4px 14px rgba(0,0,0,0.4)' }}
+                                title="Click to watch 1-minute demo video on YouTube"
+                            >
+                                <img 
+                                    src="docs/demo-thumbnail.jpg" 
+                                    alt="Notified Project Demo Walkthrough"
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                />
+                                <div style={{
+                                    position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                }}>
+                                    <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(0, 210, 255, 0.95)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#04060a', fontSize: '0.85rem', fontWeight: 900 }}>▶</div>
+                                </div>
+                            </a>
+                            <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                                    <span style={{ background: 'var(--blue-primary)', color: '#fff', fontSize: '0.68rem', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', textTransform: 'uppercase' }}>1-Min Walkthrough</span>
+                                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>From GitHub to Live Adaptive Streaming</span>
+                                </div>
+                                <h3 style={{ fontSize: '1.05rem', margin: '0 0 4px 0', color: 'var(--text-primary)' }}>
+                                    <a 
+                                        href="https://youtu.be/6ZCKjQb8y2A" 
+                                        target="_blank" 
+                                        rel="noopener noreferrer"
+                                        style={{ color: 'inherit', textDecoration: 'none' }}
+                                    >
+                                        Watch Notified Demo: Architecture & Multi-Bitrate HLS Walkthrough
+                                    </a>
+                                </h3>
+                                <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                                    See how Kafka event choreography, S3 ingestion, local FFmpeg transcoding, and Redis signed streams work end-to-end.
+                                </p>
+                            </div>
+                        </div>
+                        <a 
+                            href="https://youtu.be/6ZCKjQb8y2A"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-primary"
+                            style={{ textDecoration: 'none', padding: '0.65rem 1.4rem', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                        >
+                            ▶ Watch on YouTube
+                        </a>
                     </div>
 
                     {/* Movie Cards Shelf */}
